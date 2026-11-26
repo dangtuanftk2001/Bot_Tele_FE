@@ -94,11 +94,16 @@ export const ProductsPage = () => {
     description: string;
     imageUrl: string;
     iconCustomEmojiId: string;
-    deliveryMode: 'AUTO' | 'MANUAL';
+    deliveryMode: 'AUTO' | 'MANUAL' | 'EXTERNAL_API';
     stockCount: string;
     accountFormat: string;
     displayType: 'MULTI_LINE' | 'RAW';
     isActive: boolean;
+    externalProductId: string;
+    pricingMode: 'INHERIT_SUPPLIER' | 'FIXED' | 'MARKUP_FIXED' | 'MARKUP_PERCENT';
+    markupValue: string;
+    minProfit: string;
+    supplierCostPrice: number | null;
   }>({
     name: '',
     slug: '',
@@ -111,7 +116,12 @@ export const ProductsPage = () => {
     stockCount: '0',
     accountFormat: 'Tài khoản|Mật khẩu',
     displayType: 'MULTI_LINE',
-    isActive: true
+    isActive: true,
+    externalProductId: '',
+    pricingMode: 'INHERIT_SUPPLIER',
+    markupValue: '',
+    minProfit: '',
+    supplierCostPrice: null,
   });
 
   const handleOpenModal = (product?: any) => {
@@ -130,7 +140,12 @@ export const ProductsPage = () => {
         stockCount: String(product.stockCount ?? 0),
         accountFormat: product.accountFormat || 'Tài khoản|Mật khẩu',
         displayType: product.displayType || 'MULTI_LINE',
-        isActive: product.isActive
+        isActive: product.isActive,
+        externalProductId: product.externalProductId ? String(product.externalProductId) : '',
+        pricingMode: product.pricingMode || 'INHERIT_SUPPLIER',
+        markupValue: product.markupValue != null ? String(product.markupValue) : '',
+        minProfit: product.minProfit != null ? String(product.minProfit) : '',
+        supplierCostPrice: product.supplierCostPrice ?? null,
       });
 
       setInitialStockCount(String(product.stockCount ?? 0));
@@ -158,7 +173,12 @@ export const ProductsPage = () => {
         stockCount: '0',
         accountFormat: 'Tài khoản|Mật khẩu',
         displayType: 'MULTI_LINE',
-        isActive: true
+        isActive: true,
+        externalProductId: '',
+        pricingMode: 'INHERIT_SUPPLIER',
+        markupValue: '',
+        minProfit: '',
+        supplierCostPrice: null,
       });
       setInitialStockCount('0');
       setInitialDeliveryMode('AUTO');
@@ -209,14 +229,27 @@ export const ProductsPage = () => {
       const shouldSendStock = !editingId || isModeChanged || isStockChanged;
 
       const payload: ProductUpsertPayload = {
-        ...formData,
+        name: formData.name,
+        slug: formData.slug,
+        description: formData.description,
+        isActive: formData.isActive,
+        deliveryMode: formData.deliveryMode,
+        displayType: formData.displayType,
         price: formData.price.trim(),
         imageUrl: formData.imageUrl.trim() || undefined,
         iconCustomEmojiId: formData.iconCustomEmojiId.trim() || undefined,
         categoryId: formData.categoryId ? Number(formData.categoryId) : null,
         stockCount: (formData.deliveryMode === 'MANUAL' && shouldSendStock) ? numericStock : undefined,
         attributes: attributesRecord,
-        accountFormat: formatFieldsList.filter(f => f.trim() !== '').join('|') || 'Tài khoản'
+        accountFormat: formatFieldsList.filter(f => f.trim() !== '').join('|') || 'Tài khoản',
+        ...(formData.deliveryMode === 'EXTERNAL_API'
+          ? {
+              externalProductId: formData.externalProductId ? Number(formData.externalProductId) : null,
+              pricingMode: formData.pricingMode,
+              markupValue: formData.markupValue !== '' ? Number(formData.markupValue) : null,
+              minProfit: formData.minProfit !== '' ? Number(formData.minProfit) : null,
+            }
+          : {}),
       };
       if (editingId) {
         await updateProduct({ id: editingId, data: payload }).unwrap();
@@ -378,6 +411,7 @@ export const ProductsPage = () => {
               <option value="">⚡ Tất cả chế độ</option>
               <option value="AUTO">⚡ Tự động (Kho)</option>
               <option value="MANUAL">👤 Thủ công (Admin)</option>
+              <option value="EXTERNAL_API">🌐 Nguồn API (Dropship)</option>
             </select>
           </div>
 
@@ -475,9 +509,27 @@ export const ProductsPage = () => {
                       <div className="font-medium text-white">{product.name}</div>
                       <div className="text-xs text-slate-500 font-mono">ID: #{product.id}</div>
                     </td>
-                    <td className="p-4 text-green-400 font-bold font-mono">{product.price.toLocaleString()}đ</td>
                     <td className="p-4">
-                      {product.deliveryMode === 'AUTO' ? (
+                      <div className="text-green-400 font-bold font-mono">{product.price.toLocaleString()}đ</div>
+                      {product.deliveryMode === 'EXTERNAL_API' && product.supplierCostPrice != null && (
+                        <div className="text-[11px] text-slate-400 font-mono">
+                          Vốn: {product.supplierCostPrice.toLocaleString()}đ
+                        </div>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      {product.deliveryMode === 'EXTERNAL_API' ? (
+                        <div className="space-y-1">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold font-mono border ${product.stockCount > 0 ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'}`}>
+                            {product.stockCount} nguồn
+                          </span>
+                          {product.externalProductId && (
+                            <div className="text-[11px] text-slate-500 font-mono">
+                              Ext ID: #{product.externalProductId}
+                            </div>
+                          )}
+                        </div>
+                      ) : product.deliveryMode === 'AUTO' ? (
                         <div className="flex items-center gap-2">
                           <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold font-mono ${product.stockCount > 0 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}`}>
                             {product.stockCount} acc
@@ -518,7 +570,11 @@ export const ProductsPage = () => {
                       )}
                     </td>
                     <td className="p-4 text-xs font-medium">
-                      {product.deliveryMode === 'AUTO' ? (
+                      {product.deliveryMode === 'EXTERNAL_API' ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/25">
+                          🌐 Nguồn API
+                        </span>
+                      ) : product.deliveryMode === 'AUTO' ? (
                         <span className="inline-flex items-center gap-1 text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-md border border-cyan-500/20">
                           ⚡ Tự động (Kho)
                         </span>
@@ -711,7 +767,7 @@ export const ProductsPage = () => {
                     className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3.5 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                     value={formData.deliveryMode}
                     onChange={(e) => {
-                      const newMode = e.target.value as 'AUTO' | 'MANUAL';
+                      const newMode = e.target.value as 'AUTO' | 'MANUAL' | 'EXTERNAL_API';
                       setFormData(prev => {
                         let newStock = prev.stockCount;
                         if (newMode === 'MANUAL' && (newStock === '0' || !newStock)) {
@@ -721,19 +777,88 @@ export const ProductsPage = () => {
                         return {
                           ...prev,
                           deliveryMode: newMode,
-                          stockCount: newStock
+                          stockCount: newStock,
+                          displayType: newMode === 'EXTERNAL_API' ? 'RAW' : prev.displayType,
                         };
                       });
                     }}
                   >
                     <option value="AUTO">⚡ Tự động (Kho)</option>
                     <option value="MANUAL">👤 Thủ công (Admin)</option>
+                    <option value="EXTERNAL_API">🌐 Nguồn API (Dropship)</option>
                   </select>
                 </div>
               </div>
 
               {/* Banner Hướng Dẫn & Cảnh Báo Chế Độ Giao Hàng */}
-              {formData.deliveryMode === 'AUTO' ? (
+              {formData.deliveryMode === 'EXTERNAL_API' ? (
+                <div className="bg-emerald-950/30 border border-emerald-500/30 p-3.5 rounded-xl text-xs space-y-3 animate-in fade-in">
+                  <div className="flex items-center justify-between text-emerald-300 font-bold">
+                    <span>🌐 Chế độ Nguồn API (Dropship thời gian thực)</span>
+                    {formData.supplierCostPrice != null && (
+                      <span className="font-mono text-white bg-slate-900 px-2 py-0.5 rounded">
+                        Giá nguồn: {formData.supplierCostPrice.toLocaleString()}đ
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">External Product ID</label>
+                      <input
+                        type="number"
+                        value={formData.externalProductId}
+                        onChange={(e) => setFormData({ ...formData, externalProductId: e.target.value })}
+                        placeholder="VD: 60"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Chế độ tính giá</label>
+                      <select
+                        value={formData.pricingMode}
+                        onChange={(e) => setFormData({ ...formData, pricingMode: e.target.value as any })}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs"
+                      >
+                        <option value="INHERIT_SUPPLIER">Kế thừa cấu hình nguồn</option>
+                        <option value="MARKUP_PERCENT">Cộng % riêng</option>
+                        <option value="MARKUP_FIXED">Cộng tiền riêng (VNĐ)</option>
+                        <option value="FIXED">Giá cố định tay</option>
+                      </select>
+                    </div>
+                    {(formData.pricingMode === 'MARKUP_PERCENT' || formData.pricingMode === 'MARKUP_FIXED') && (
+                      <>
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">
+                            {formData.pricingMode === 'MARKUP_PERCENT' ? 'Mức lãi (%)' : 'Cộng thêm (VNĐ)'}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={formData.markupValue}
+                            onChange={(e) => setFormData({ ...formData, markupValue: e.target.value })}
+                            placeholder={formData.pricingMode === 'MARKUP_PERCENT' ? 'VD: 20' : 'VD: 5000'}
+                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Lãi tối thiểu (VNĐ)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={formData.minProfit}
+                            onChange={(e) => setFormData({ ...formData, minProfit: e.target.value })}
+                            placeholder="VD: 3000"
+                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs font-mono"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <p className="text-slate-400">
+                    • Tồn kho đồng bộ tự động từ API nguồn. Khi khách thanh toán, bot tự mua bên nguồn và giao toàn bộ tài khoản trả về.
+                  </p>
+                </div>
+              ) : formData.deliveryMode === 'AUTO' ? (
                 <div className="bg-blue-950/40 border border-blue-500/30 p-3.5 rounded-xl text-xs space-y-1.5 animate-in fade-in">
                   <div className="flex items-center gap-2 text-blue-300 font-bold">
                     <Bot size={16} />

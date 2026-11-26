@@ -52,6 +52,8 @@ const ORDER_STATUS_CONFIG: Record<string, OrderStatusConfig> = {
   PENDING: { label: 'Chờ thanh toán', style: 'bg-amber-500/20 text-amber-400 border-amber-500/30', icon: Clock },
   PAID: { label: 'Đã thanh toán', style: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30', icon: CheckCircle },
   DELIVERY_PENDING: { label: 'Đang xử lý giao', style: 'bg-blue-500/20 text-blue-300 border-blue-500/30', icon: Clock },
+  SUPPLIER_PENDING: { label: 'Đang lấy từ nguồn', style: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30', icon: RefreshCw },
+  SUPPLIER_REVIEW_REQUIRED: { label: 'Cần kiểm tra nguồn', style: 'bg-orange-500/20 text-orange-400 border-orange-500/30', icon: AlertTriangle },
   PAID_MANUAL_PENDING: { label: 'Chờ giao tay', style: 'bg-purple-500/20 text-purple-300 border-purple-500/30', icon: Clock },
   PAID_REVIEW_REQUIRED: { label: 'Cần kiểm tra TT', style: 'bg-orange-500/20 text-orange-400 border-orange-500/30', icon: AlertTriangle },
   DELIVERY_FAILED: { label: 'Giao thất bại', style: 'bg-rose-500/20 text-rose-400 border-rose-500/30', icon: AlertTriangle },
@@ -136,7 +138,7 @@ export const OrdersPage = () => {
     customerName: string;
     customerUsername?: string;
     totalAmount: number;
-    deliveryMode: 'AUTO' | 'MANUAL';
+    deliveryMode: 'AUTO' | 'MANUAL' | 'EXTERNAL_API';
   } | null>(null);
   const [manualDeliveryNote, setManualDeliveryNote] = useState('');
   // State cho hiệu ứng Copy
@@ -421,6 +423,11 @@ ${payload}
                     <td className="p-4">
                       <div className="flex items-center gap-1.5 font-mono font-medium text-white">
                         <span>{order.orderCode}</span>
+                        {order.orderType === 'BUFF_TOKEN' && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-sans font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                            ⚡ Buff
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -498,7 +505,7 @@ ${payload}
                             Duyệt đơn
                           </button>
                         )}
-                        {order.status === 'DELIVERY_FAILED' && order.deliveryMode === 'AUTO' && (
+                        {order.status === 'DELIVERY_FAILED' && (order.deliveryMode === 'AUTO' || order.deliveryMode === 'EXTERNAL_API') && (
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -510,9 +517,9 @@ ${payload}
                             Giao lại
                           </button>
                         )}
-                        {((order.status === 'DELIVERY_FAILED' && order.deliveryMode === 'AUTO') ||
+                        {((order.status === 'DELIVERY_FAILED' && (order.deliveryMode === 'AUTO' || order.deliveryMode === 'EXTERNAL_API')) ||
                           // Bot gửi được một phần: Admin kiểm tra chat, gửi bù rồi đánh dấu đã giao
-                          (order.status === 'DELIVERY_REVIEW_REQUIRED' && order.deliveryMode === 'AUTO') ||
+                          (order.status === 'DELIVERY_REVIEW_REQUIRED' && (order.deliveryMode === 'AUTO' || order.deliveryMode === 'EXTERNAL_API')) ||
                           (order.status === 'PAID_MANUAL_PENDING' && order.deliveryMode === 'MANUAL')) && (
                           <button
                             onClick={(e) => {
@@ -534,7 +541,7 @@ ${payload}
                             Đã giao
                           </button>
                         )}
-                        {isAdmin && ['PAID_MANUAL_PENDING', 'PAID_REVIEW_REQUIRED', 'DELIVERY_FAILED', 'DELIVERY_REVIEW_REQUIRED'].includes(order.status) && (
+                        {isAdmin && ['PAID_MANUAL_PENDING', 'PAID_REVIEW_REQUIRED', 'DELIVERY_FAILED', 'DELIVERY_REVIEW_REQUIRED', 'SUPPLIER_REVIEW_REQUIRED'].includes(order.status) && (
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -742,14 +749,55 @@ ${payload}
                         <div className="flex justify-between items-center">
                           <span className="text-slate-400">Hình thức giao:</span>
                           <span className={`text-xs font-semibold px-2 py-0.5 rounded ${
-                            orderDetail.deliveryMode === 'AUTO' ? 'bg-cyan-500/15 text-cyan-300' : 'bg-purple-500/15 text-purple-300'
+                            orderDetail.deliveryMode === 'EXTERNAL_API'
+                              ? 'bg-emerald-500/15 text-emerald-300'
+                              : orderDetail.deliveryMode === 'AUTO'
+                              ? 'bg-cyan-500/15 text-cyan-300'
+                              : 'bg-purple-500/15 text-purple-300'
                           }`}>
-                            {orderDetail.deliveryMode === 'AUTO' ? '⚡ Tự động (Kho)' : '👤 Thủ công (Admin)'}
+                            {orderDetail.orderType === 'BUFF_TOKEN'
+                              ? '⚡ Buff Token Muse AI'
+                              : orderDetail.deliveryMode === 'EXTERNAL_API'
+                              ? '🌐 Nguồn API (Dropship)'
+                              : orderDetail.deliveryMode === 'AUTO'
+                              ? '⚡ Tự động (Kho)'
+                              : '👤 Thủ công (Admin)'}
                           </span>
                         </div>
+                        {orderDetail.externalOrderRef && (
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="text-slate-400">Mã đơn bên nguồn:</span>
+                            <span className="text-cyan-300 font-mono">{orderDetail.externalOrderRef}</span>
+                          </div>
+                        )}
+                        {orderDetail.supplierCostTotal != null && (
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="text-slate-400">Vốn nguồn / Lãi ròng:</span>
+                            <span className="font-mono text-slate-200">
+                              {orderDetail.supplierCostTotal.toLocaleString()}đ{' '}
+                              <span className="text-emerald-400 font-bold">
+                                (+{(orderDetail.totalAmount - orderDetail.supplierCostTotal).toLocaleString()}đ)
+                              </span>
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
+
+                  {orderDetail.orderType === 'BUFF_TOKEN' && (
+                    <div className="bg-amber-950/25 border border-amber-500/30 rounded-xl p-4 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-bold text-amber-300">
+                        <span>⚡ Chi tiết đơn Buff Token Muse AI</span>
+                        <span>Tổng: {orderDetail.buffTotalBillions ?? 0}B token</span>
+                      </div>
+                      {orderDetail.buffOrdersText && (
+                        <pre className="bg-slate-950/80 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 whitespace-pre-wrap">
+                          {orderDetail.buffOrdersText}
+                        </pre>
+                      )}
+                    </div>
+                  )}
 
                   {/* 🚀 XỬ LÝ GIAO HÀNG THỦ CÔNG HOẶC XỬ LÝ LỖI GIAO HÀNG */}
                   {orderDetail.deliveryMode === 'MANUAL' && orderDetail.status === 'PAID_MANUAL_PENDING' ? (

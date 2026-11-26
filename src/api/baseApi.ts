@@ -100,6 +100,7 @@ export const baseApi = createApi({
     'BotConfig',
     'SetupStatus',
     'Voucher',
+    'Supplier',
   ] as const,
   endpoints: (_builder) => ({}),
 });

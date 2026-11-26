@@ -19,6 +19,7 @@ import {
   ChevronRight,
   ClipboardList,
   Ticket,
+  Globe,
   X,
 } from 'lucide-react';
 
@@ -46,6 +47,7 @@ const navItems: NavItem[] = [
   { path: '/categories', label: 'Danh mục', icon: FolderTree },
   { path: '/products', label: 'Sản phẩm', icon: Package },
   { path: '/accounts', label: 'Nhập kho', icon: Warehouse },
+  { path: '/suppliers', label: 'Nguồn hàng API', icon: Globe, roles: ['ADMIN'] },
   {
     label: 'Đơn hàng & Giao dịch',
     icon: ShoppingCart,

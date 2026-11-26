@@ -32,13 +32,22 @@ export interface Product {
   imageUrl: string;
   iconCustomEmojiId?: string;
   isActive: boolean;
-  deliveryMode: 'AUTO' | 'MANUAL';
+  deliveryMode: 'AUTO' | 'MANUAL' | 'EXTERNAL_API';
   stockCount: number;
   /** Số tài khoản AVAILABLE thực có trong kho. Chỉ đọc, để đối chiếu với stockCount của hàng MANUAL. */
   warehouseAvailableCount?: number;
   accountFormat: string;
   displayType: 'MULTI_LINE' | 'RAW';
   attributes?: Record<string, string>;
+  supplierId?: number | null;
+  externalProductId?: number | null;
+  pricingMode?: 'INHERIT_SUPPLIER' | 'FIXED' | 'MARKUP_FIXED' | 'MARKUP_PERCENT';
+  markupValue?: number | null;
+  minProfit?: number | null;
+  supplierCostPrice?: number | null;
+  supplierDiscountThreshold?: number | null;
+  supplierDiscountPrice?: number | null;
+  lastStockSyncedAt?: string | null;
 }
 
 /** Request shape is intentionally separate because the form preserves price as
@@ -52,11 +61,16 @@ export interface ProductUpsertPayload {
   imageUrl?: string;
   iconCustomEmojiId?: string;
   isActive: boolean;
-  deliveryMode: 'AUTO' | 'MANUAL';
+  deliveryMode: 'AUTO' | 'MANUAL' | 'EXTERNAL_API';
   stockCount?: number;
   accountFormat: string;
   displayType: 'MULTI_LINE' | 'RAW';
   attributes?: Record<string, string>;
+  supplierId?: number | null;
+  externalProductId?: number | null;
+  pricingMode?: 'INHERIT_SUPPLIER' | 'FIXED' | 'MARKUP_FIXED' | 'MARKUP_PERCENT';
+  markupValue?: number | null;
+  minProfit?: number | null;
 }
 
 export interface Account {
@@ -109,9 +123,15 @@ export interface OrderDetail {
   discountAmount?: number;
   voucherCode?: string;
   totalAmount: number;
-  status: 'PENDING' | 'PAID' | 'DELIVERY_PENDING' | 'PAID_MANUAL_PENDING' | 'PAID_REVIEW_REQUIRED' | 'DELIVERY_FAILED' | 'DELIVERY_REVIEW_REQUIRED' | 'COMPLETED' | 'CANCELLED' | 'CANCELLED_UNDERPAID' | 'REFUNDED' | 'EXPIRED';
-  deliveryMode: 'AUTO' | 'MANUAL';
-  paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'FREE';
+  status: 'PENDING' | 'PAID' | 'DELIVERY_PENDING' | 'SUPPLIER_PENDING' | 'SUPPLIER_REVIEW_REQUIRED' | 'PAID_MANUAL_PENDING' | 'PAID_REVIEW_REQUIRED' | 'DELIVERY_FAILED' | 'DELIVERY_REVIEW_REQUIRED' | 'COMPLETED' | 'CANCELLED' | 'CANCELLED_UNDERPAID' | 'REFUNDED' | 'EXPIRED';
+  deliveryMode: 'AUTO' | 'MANUAL' | 'EXTERNAL_API';
+  orderType?: 'STANDARD' | 'BUFF_TOKEN';
+  buffOrdersText?: string;
+  buffTotalBillions?: number;
+  expectedSupplierCost?: number;
+  supplierCostTotal?: number;
+  externalOrderRef?: string;
+  paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'FREE' | 'FREE_VOUCHER';
   deliverySource?: 'INVENTORY' | 'CUSTOM';
   manualDeliveryContent?: string;
   manuallyDeliveredBy?: string;
@@ -140,9 +160,15 @@ export interface OrderTable {
   discountAmount?: number;
   voucherCode?: string;
   totalAmount: number;
-  status: 'PENDING' | 'PAID' | 'DELIVERY_PENDING' | 'PAID_MANUAL_PENDING' | 'PAID_REVIEW_REQUIRED' | 'DELIVERY_FAILED' | 'DELIVERY_REVIEW_REQUIRED' | 'COMPLETED' | 'CANCELLED' | 'CANCELLED_UNDERPAID' | 'REFUNDED' | 'EXPIRED';
-  deliveryMode: 'AUTO' | 'MANUAL';
-  paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'FREE';
+  status: 'PENDING' | 'PAID' | 'DELIVERY_PENDING' | 'SUPPLIER_PENDING' | 'SUPPLIER_REVIEW_REQUIRED' | 'PAID_MANUAL_PENDING' | 'PAID_REVIEW_REQUIRED' | 'DELIVERY_FAILED' | 'DELIVERY_REVIEW_REQUIRED' | 'COMPLETED' | 'CANCELLED' | 'CANCELLED_UNDERPAID' | 'REFUNDED' | 'EXPIRED';
+  deliveryMode: 'AUTO' | 'MANUAL' | 'EXTERNAL_API';
+  orderType?: 'STANDARD' | 'BUFF_TOKEN';
+  buffOrdersText?: string;
+  buffTotalBillions?: number;
+  expectedSupplierCost?: number;
+  supplierCostTotal?: number;
+  externalOrderRef?: string;
+  paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'FREE' | 'FREE_VOUCHER';
   createdAt: string;
   customer: {
     telegramId: number;
@@ -249,5 +275,102 @@ export interface WelcomeMessageRequest {
 export interface DisconnectBotRequest {
   adminPassword: string;
 }
+
+export interface SupplierConfig {
+  id: number;
+  name: string;
+  providerType: string;
+  baseUrl: string;
+  apiKeyConfigured: boolean;
+  maskedApiKey?: string | null;
+  isActive: boolean;
+  timeoutMs: number;
+  syncIntervalSeconds: number;
+  priceIncreaseGuard: 'BLOCK_ON_ANY_INCREASE' | 'BLOCK_ON_LOSS';
+  defaultPricingMode: 'MARKUP_PERCENT' | 'MARKUP_FIXED' | 'FIXED';
+  defaultMarkupValue: number;
+  defaultMinProfit: number;
+  roundingStep: number;
+  lowBalanceThresholdVnd: number;
+  lastBalanceVnd?: number | null;
+  lastBalanceUsdt?: number | null;
+  lastUsdtVndRate?: number | null;
+  lastRemoteUsername?: string | null;
+  lastBalanceCheckedAt?: string | null;
+  buffEnabled: boolean;
+  buffPricingMode: 'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT';
+  buffMarkupValue: number;
+  buffMinProfit: number;
+  buffRoundingStep: number;
+  linkedProductCount: number;
+}
+
+export interface SupplierConfigUpdateRequest {
+  name?: string;
+  baseUrl?: string;
+  apiKey?: string;
+  clearApiKey?: boolean;
+  isActive?: boolean;
+  timeoutMs?: number;
+  syncIntervalSeconds?: number;
+  priceIncreaseGuard?: 'BLOCK_ON_ANY_INCREASE' | 'BLOCK_ON_LOSS';
+  defaultPricingMode?: 'MARKUP_PERCENT' | 'MARKUP_FIXED' | 'FIXED';
+  defaultMarkupValue?: number;
+  defaultMinProfit?: number;
+  roundingStep?: number;
+  lowBalanceThresholdVnd?: number;
+  buffEnabled?: boolean;
+  buffPricingMode?: 'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT';
+  buffMarkupValue?: number;
+  buffMinProfit?: number;
+  buffRoundingStep?: number;
+}
+
+export interface SupplierTestConnectionResponse {
+  success: boolean;
+  message: string;
+  username?: string;
+  balanceVnd?: number;
+  balanceUsdt?: number;
+  usdtVnd?: number;
+}
+
+export interface RemoteProductView {
+  externalProductId: number;
+  name: string;
+  priceVnd: number;
+  priceUsdt?: number;
+  discountThreshold?: number;
+  discountPriceVnd?: number;
+  stock: number;
+  description?: string;
+  suggestedSellPriceVnd: number;
+  linkedProductId?: number | null;
+  linkedProductName?: string | null;
+  linkedSellPriceVnd?: number | null;
+}
+
+export interface ImportRemoteProductsRequest {
+  categoryId?: number | null;
+  externalProductIds: number[];
+  pricingMode?: 'INHERIT_SUPPLIER' | 'FIXED' | 'MARKUP_FIXED' | 'MARKUP_PERCENT';
+  markupValue?: number | null;
+  minProfit?: number | null;
+  isActive?: boolean;
+}
+
+export interface ImportRemoteProductsResponse {
+  importedCount: number;
+  skippedCount: number;
+  importedNames: string[];
+}
+
+export interface SyncNowResponse {
+  syncedProducts: number;
+  updatedPrices: number;
+  balanceVnd?: number | null;
+  error?: string | null;
+}
+
 
 

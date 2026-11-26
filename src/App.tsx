@@ -16,6 +16,7 @@ import { BroadcastPage } from './pages/BroadcastPage';
 import { AdminsPage } from './pages/AdminsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { VouchersPage } from './pages/VouchersPage';
+import { SuppliersPage } from './pages/SuppliersPage';
 
 import { useSelector } from 'react-redux';
 import { RootState } from './store/store';
@@ -49,6 +50,7 @@ function App() {
             <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/vouchers" element={<VouchersPage />} />
+              <Route path="/suppliers" element={<SuppliersPage />} />
               <Route path="/broadcast" element={<BroadcastPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/admins" element={<AdminsPage />} />
