@@ -298,6 +298,7 @@ export interface SupplierConfig {
   lastRemoteUsername?: string | null;
   lastBalanceCheckedAt?: string | null;
   buffEnabled: boolean;
+  buffCategoryId?: number | null;
   buffPricingMode: 'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT';
   buffMarkupValue: number;
   buffMinProfit: number;
@@ -320,6 +321,7 @@ export interface SupplierConfigUpdateRequest {
   roundingStep?: number;
   lowBalanceThresholdVnd?: number;
   buffEnabled?: boolean;
+  buffCategoryId?: number | null;
   buffPricingMode?: 'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT';
   buffMarkupValue?: number;
   buffMinProfit?: number;

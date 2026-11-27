@@ -72,6 +72,7 @@ export const SuppliersPage = () => {
 
   // Buff Token config
   const [buffEnabled, setBuffEnabled] = useState(false);
+  const [buffCategoryId, setBuffCategoryId] = useState<string>('');
   const [buffPricingMode, setBuffPricingMode] = useState<'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT'>('PER_BILLION');
   const [buffMarkupValue, setBuffMarkupValue] = useState(500);
   const [buffMinProfit, setBuffMinProfit] = useState(2000);
@@ -97,6 +98,7 @@ export const SuppliersPage = () => {
     setDefaultMinProfit(supplier.defaultMinProfit ?? 3000);
     setRoundingStep(supplier.roundingStep ?? 1000);
     setBuffEnabled(Boolean(supplier.buffEnabled));
+    setBuffCategoryId(supplier.buffCategoryId ? String(supplier.buffCategoryId) : '');
     setBuffPricingMode(supplier.buffPricingMode || 'PER_BILLION');
     setBuffMarkupValue(supplier.buffMarkupValue ?? 500);
     setBuffMinProfit(supplier.buffMinProfit ?? 2000);
@@ -159,6 +161,7 @@ export const SuppliersPage = () => {
         defaultMinProfit: Number(defaultMinProfit) || 0,
         roundingStep: Number(roundingStep) || 1000,
         buffEnabled,
+        buffCategoryId: buffCategoryId ? Number(buffCategoryId) : null,
         buffPricingMode,
         buffMarkupValue: Number(buffMarkupValue) || 0,
         buffMinProfit: Number(buffMinProfit) || 0,
@@ -542,7 +545,7 @@ export const SuppliersPage = () => {
                   <span>3. Dịch vụ Buff Token Muse AI</span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Hiển thị nút &ldquo;⚡ Buff Token Muse AI&rdquo; và lệnh /buff trên Telegram cho khách nạp token bằng mã mời.
+                  Hiển thị nút &ldquo;⚡ Buff Token Muse AI&rdquo; bên trong danh mục sản phẩm (và lệnh /buff) để khách nạp token bằng mã mời.
                 </p>
               </div>
               <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -554,6 +557,24 @@ export const SuppliersPage = () => {
                 />
                 <span className="text-sm font-semibold text-white">Bật Buff Token</span>
               </label>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">
+                Danh mục hiển thị nút Buff Token trên Bot
+              </label>
+              <select
+                value={buffCategoryId}
+                onChange={(e) => setBuffCategoryId(e.target.value)}
+                className="w-full md:w-1/2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+              >
+                <option value="">-- Tự động: Danh mục có chữ &quot;Muse&quot; (VD: Muse AI) --</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
