@@ -308,6 +308,10 @@ export interface SupplierConfig {
   buffEnabled: boolean;
   buffCategoryId?: number | null;
   buffPriceLabel?: string | null;
+  buffUnitCostVnd?: number | null;
+  buffCostSyncedAt?: string | null;
+  buffAutoUnitSellPriceVnd?: number | null;
+  buffAutoPriceLabel?: string | null;
   buffPricingMode: 'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT';
   buffMarkupValue: number;
   buffMinProfit: number;

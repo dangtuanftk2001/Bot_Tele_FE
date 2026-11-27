@@ -73,7 +73,6 @@ export const SuppliersPage = () => {
   // Buff Token config
   const [buffEnabled, setBuffEnabled] = useState(false);
   const [buffCategoryId, setBuffCategoryId] = useState<string>('');
-  const [buffPriceLabel, setBuffPriceLabel] = useState<string>('');
   const [buffPricingMode, setBuffPricingMode] = useState<'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT'>('PER_BILLION');
   const [buffMarkupValue, setBuffMarkupValue] = useState(500);
   const [buffMinProfit, setBuffMinProfit] = useState(2000);
@@ -100,7 +99,6 @@ export const SuppliersPage = () => {
     setRoundingStep(supplier.roundingStep ?? 1000);
     setBuffEnabled(Boolean(supplier.buffEnabled));
     setBuffCategoryId(supplier.buffCategoryId ? String(supplier.buffCategoryId) : '');
-    setBuffPriceLabel(supplier.buffPriceLabel || '');
     setBuffPricingMode(supplier.buffPricingMode || 'PER_BILLION');
     setBuffMarkupValue(supplier.buffMarkupValue ?? 500);
     setBuffMinProfit(supplier.buffMinProfit ?? 2000);
@@ -121,9 +119,37 @@ export const SuppliersPage = () => {
     return roundUpToStep(computed, Math.max(1, roundingStep));
   }, [defaultPricingMode, defaultMarkupValue, defaultMinProfit, roundingStep]);
 
+  const syncedBuffUnitCost =
+    supplier?.buffUnitCostVnd != null && supplier.buffUnitCostVnd > 0 ? supplier.buffUnitCostVnd : null;
+
+  const liveAutoBuffUnitPrice = useMemo(() => {
+    if (syncedBuffUnitCost == null) return null;
+    if (buffPricingMode === 'FIXED_PER_ORDER') {
+      return Math.ceil(syncedBuffUnitCost);
+    }
+    if (buffPricingMode === 'PERCENT') {
+      return Math.ceil(syncedBuffUnitCost * (1 + Math.max(0, buffMarkupValue) / 100));
+    }
+    return Math.ceil(syncedBuffUnitCost + Math.max(0, buffMarkupValue));
+  }, [syncedBuffUnitCost, buffPricingMode, buffMarkupValue]);
+
+  const liveAutoBuffPriceLabel = useMemo(() => {
+    if (liveAutoBuffUnitPrice == null) return null;
+    if (buffPricingMode === 'FIXED_PER_ORDER') {
+      const fee = Math.ceil(Math.max(Math.max(0, buffMarkupValue), Math.max(0, buffMinProfit)));
+      return fee > 0
+        ? `${liveAutoBuffUnitPrice.toLocaleString('en-US')}đ/1B + ${fee.toLocaleString('en-US')}đ/đơn`
+        : `${liveAutoBuffUnitPrice.toLocaleString('en-US')}đ/1B`;
+    }
+    return `${liveAutoBuffUnitPrice.toLocaleString('en-US')}đ/1B`;
+  }, [liveAutoBuffUnitPrice, buffPricingMode, buffMarkupValue, buffMinProfit]);
+
+  const sampleBuffUnitCost = syncedBuffUnitCost ?? 1500;
+  const sampleBuffOrderCost = sampleBuffUnitCost * 20;
+
   const sampleBuffSellPrice = useMemo(() => {
-    const sampleCost = 48000; // 20B token
     const sampleB = 20;
+    const sampleCost = sampleBuffUnitCost * sampleB;
     let computed = sampleCost;
     if (buffPricingMode === 'FIXED_PER_ORDER') {
       computed = sampleCost + Math.max(0, buffMarkupValue);
@@ -134,7 +160,7 @@ export const SuppliersPage = () => {
     }
     computed = Math.max(computed, sampleCost + Math.max(0, buffMinProfit));
     return roundUpToStep(computed, Math.max(1, buffRoundingStep));
-  }, [buffPricingMode, buffMarkupValue, buffMinProfit, buffRoundingStep]);
+  }, [sampleBuffUnitCost, buffPricingMode, buffMarkupValue, buffMinProfit, buffRoundingStep]);
 
   const filteredRemoteProducts = useMemo(() => {
     const list = remoteProducts || [];
@@ -164,7 +190,6 @@ export const SuppliersPage = () => {
         roundingStep: Number(roundingStep) || 1000,
         buffEnabled,
         buffCategoryId: buffCategoryId ? Number(buffCategoryId) : null,
-        buffPriceLabel: buffPriceLabel.trim() || null,
         buffPricingMode,
         buffMarkupValue: Number(buffMarkupValue) || 0,
         buffMinProfit: Number(buffMinProfit) || 0,
@@ -330,13 +355,18 @@ export const SuppliersPage = () => {
             <Zap size={16} className={supplier?.buffEnabled ? 'text-amber-400' : 'text-slate-500'} />
           </div>
           <div className="text-lg font-bold text-white">
-            {supplier?.buffEnabled ? 'Đang mở trên Bot' : 'Đang ẩn'}
+            {supplier?.buffEnabled
+              ? supplier?.buffAutoPriceLabel || 'Đang mở trên Bot'
+              : 'Đang ẩn'}
           </div>
           <div className="text-[11px] text-slate-400 mt-1">
+            {supplier?.buffUnitCostVnd != null && supplier.buffUnitCostVnd > 0
+              ? `Gốc ${supplier.buffUnitCostVnd.toLocaleString('en-US')}đ/1B • `
+              : ''}
             {supplier?.buffPricingMode === 'PER_BILLION'
-              ? `+${(supplier?.buffMarkupValue ?? 0).toLocaleString()}đ / 1B`
+              ? `+${(supplier?.buffMarkupValue ?? 0).toLocaleString('en-US')}đ/1B`
               : supplier?.buffPricingMode === 'FIXED_PER_ORDER'
-              ? `+${(supplier?.buffMarkupValue ?? 0).toLocaleString()}đ / đơn`
+              ? `+${(supplier?.buffMarkupValue ?? 0).toLocaleString('en-US')}đ/đơn`
               : `+${supplier?.buffMarkupValue ?? 0}% giá nguồn`}
           </div>
         </div>
@@ -580,26 +610,37 @@ export const SuppliersPage = () => {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">
-                  Giá hiển thị trên nút &amp; hướng dẫn (tùy chọn)
-                </label>
-                <input
-                  type="text"
-                  maxLength={100}
-                  value={buffPriceLabel}
-                  onChange={(e) => setBuffPriceLabel(e.target.value)}
-                  placeholder="VD: 3,000đ/1B (để trống nếu chỉ hiện tên)"
-                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white"
-                />
-                <div className="text-[11px] text-slate-400 mt-1">
-                  Xem trước nút:{' '}
-                  <span className="text-amber-300 font-semibold">
-                    {buffPriceLabel.trim()
-                      ? `⚡ Buff Token Muse AI - ${buffPriceLabel.trim()}`
-                      : '⚡ Buff Token Muse AI'}
-                  </span>
+              <div className="bg-slate-900/90 border border-amber-500/30 rounded-xl px-4 py-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-400 font-semibold uppercase">Giá tự động trên Bot</span>
+                  {syncedBuffUnitCost != null ? (
+                    <span className="text-emerald-400 font-mono font-semibold">
+                      Giá nguồn: {syncedBuffUnitCost.toLocaleString('en-US')}đ/1B
+                    </span>
+                  ) : (
+                    <span className="text-amber-400 text-[11px]">
+                      Chưa đồng bộ giá nguồn (bấm &ldquo;Đồng bộ kho &amp; giá ngay&rdquo;)
+                    </span>
+                  )}
                 </div>
+                <div className="text-sm font-bold text-amber-300">
+                  {liveAutoBuffPriceLabel
+                    ? `⚡ Buff Token Muse AI - ${liveAutoBuffPriceLabel}`
+                    : '⚡ Buff Token Muse AI'}
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Tự động cộng giá gốc bên nguồn với mức lãi bạn cài bên dưới — luôn đồng bộ &amp; nhất quán, không cần nhập tay.
+                </div>
+                {buffPricingMode !== 'FIXED_PER_ORDER' &&
+                  liveAutoBuffUnitPrice != null &&
+                  buffRoundingStep > 1 &&
+                  liveAutoBuffUnitPrice % buffRoundingStep !== 0 && (
+                    <div className="text-[11px] text-amber-300/90 pt-1">
+                      Lưu ý: Đơn lẻ (VD 1B = {liveAutoBuffUnitPrice.toLocaleString('en-US')}đ) sẽ làm tròn lên bội{' '}
+                      {buffRoundingStep.toLocaleString('en-US')}đ khi tính tổng. Chọn làm tròn 500đ hoặc 1đ nếu muốn giữ đúng{' '}
+                      {liveAutoBuffUnitPrice.toLocaleString('en-US')}đ cho mọi số lượng.
+                    </div>
+                  )}
               </div>
             </div>
 
@@ -660,11 +701,14 @@ export const SuppliersPage = () => {
 
             <div className="bg-amber-950/25 border border-amber-500/30 rounded-xl px-4 py-3 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
               <span>
-                Ví dụ: Khách buff <b className="text-white">20B</b> (giá nguồn <b className="text-white font-mono">48.000đ</b>) →
-                Khách thanh toán: <b className="text-amber-300 font-mono text-sm">{sampleBuffSellPrice.toLocaleString()}đ</b>
+                Ví dụ: Khách buff <b className="text-white">20B</b> (giá nguồn{' '}
+                <b className="text-white font-mono">{sampleBuffOrderCost.toLocaleString('en-US')}đ</b> —{' '}
+                <span className="font-mono">{sampleBuffUnitCost.toLocaleString('en-US')}đ/1B</span>
+                {syncedBuffUnitCost == null ? ' minh họa' : ''}) → Khách thanh toán:{' '}
+                <b className="text-amber-300 font-mono text-sm">{sampleBuffSellPrice.toLocaleString('en-US')}đ</b>
               </span>
               <span className="text-emerald-300 font-mono">
-                Lãi dự kiến: +{(sampleBuffSellPrice - 48000).toLocaleString()}đ
+                Lãi dự kiến: +{(sampleBuffSellPrice - sampleBuffOrderCost).toLocaleString('en-US')}đ
               </span>
             </div>
           </div>
