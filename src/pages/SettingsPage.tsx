@@ -152,8 +152,28 @@ export const SettingsPage = () => {
   const [testWelcome, { isLoading: isTestingWelcome }] = useTestWelcomeMessageMutation();
 
   // ==================== TIN NHẮN MENU DANH MỤC & SẢN PHẨM ====================
-  const DEFAULT_CATEGORY_MENU_TEXT = 'Vui lòng chọn danh mục bạn quan tâm 👇';
-  const DEFAULT_CATEGORY_PRODUCTS_TEXT = 'Dưới đây là các sản phẩm thuộc danh mục này:';
+  const DEFAULT_CATEGORY_MENU_TEXT =
+    '[e:6075364830854783181] *DTPREMIUM - THẾ GIỚI AI SIÊU TIẾT KIỆM*\n\n' +
+    'Chào mừng bạn đến với *DTPREMIUM* — Tận hưởng công nghệ AI đỉnh cao với giá cực hời!\n\n' +
+    '[e:5463392464314315076] _Chọn danh mục bên dưới để bắt đầu trải nghiệm ngay!_';
+
+  const DEFAULT_CATEGORY_PRODUCTS_TEXT =
+    '{categoryEmoji} *{categoryName}*\n' +
+    '[e:5864125355551364392] *CHÍNH SÁCH BẢO HÀNH & ĐỊNH DẠNG*\n' +
+    '──────────────────────\n' +
+    '{categoryDescription}\n' +
+    '[e:5296265790654264117] *Hệ thống phân loại gói cước:*\n\n' +
+    '[e:4956337889593000947] *NW: No Warranty*\n' +
+    '• _Giá siêu rẻ - Không bảo hành._\n' +
+    '• Phù hợp để test hoặc sử dụng ngắn hạn.\n\n' +
+    '[e:5348236797606379943] *W(Số): Warranty Days*\n' +
+    '• _Bảo hành theo số ngày cụ thể._\n' +
+    '• Ví dụ: W30 (30 ngày), W365 (1 năm).\n\n' +
+    '[e:5197288647275071607] *FW: Full Warranty*\n' +
+    '• *BẢO HÀNH TRỌN VÒNG ĐỜI GÓI*\n' +
+    '• Yên tâm sử dụng đến giây cuối cùng!\n\n' +
+    '──────────────────────\n' +
+    '[e:5463392464314315076] _Chọn sản phẩm bên dưới để xem giá & mua ngay:_';
 
   const [categoryMenuDraft, setCategoryMenuDraft] = useState('');
   const [categoryProductsDraft, setCategoryProductsDraft] = useState('');
@@ -911,11 +931,11 @@ export const SettingsPage = () => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Ô 1: Khi bấm "Xem sản phẩm" */}
+              {/* Ô 1: Khi bấm "Danh mục" */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-slate-200">
-                    1. Khi khách bấm "🛒 Xem sản phẩm"
+                    1. Khi khách bấm &ldquo;Danh mục&rdquo;
                   </label>
                   <button
                     type="button"
@@ -926,15 +946,15 @@ export const SettingsPage = () => {
                   </button>
                 </div>
                 <textarea
-                  rows={4}
+                  rows={6}
                   maxLength={4096}
                   value={categoryMenuDraft}
                   onChange={(e) => setCategoryMenuDraft(e.target.value)}
-                  placeholder={`Để trống = mặc định: "${DEFAULT_CATEGORY_MENU_TEXT}"`}
+                  placeholder={`Để trống = dùng mẫu mặc định DTPREMIUM`}
                   className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500 font-mono text-xs leading-relaxed resize-y placeholder:text-slate-500"
                 />
                 <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
-                  <span>Hiển thị phía trên các nút chọn danh mục (và khi bấm Quay lại / Làm mới menu).</span>
+                  <span>Hiển thị phía trên các nút chọn danh mục (và khi bấm Quay lại / Làm mới).</span>
                   <span className={`font-mono shrink-0 ${categoryMenuDraft.length > 4000 ? 'text-rose-400 font-bold' : ''}`}>
                     {categoryMenuDraft.length} / 4096
                   </span>
@@ -955,7 +975,18 @@ export const SettingsPage = () => {
                     Chèn mẫu mặc định
                   </button>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => insertCategoryVar('{categoryEmoji}')}
+                    className="group flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-all active:scale-95 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border-cyan-500/30"
+                  >
+                    <Plus size={11} className="opacity-70 group-hover:opacity-100 transition-opacity" />
+                    <span className="font-mono font-bold">{'{categoryEmoji}'}</span>
+                    <span className="text-[10px] opacity-80 pl-1 border-l border-current/20">
+                      Emoji DM
+                    </span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => insertCategoryVar('{categoryName}')}
@@ -964,20 +995,28 @@ export const SettingsPage = () => {
                     <Plus size={11} className="opacity-70 group-hover:opacity-100 transition-opacity" />
                     <span className="font-mono font-bold">{'{categoryName}'}</span>
                     <span className="text-[10px] opacity-80 pl-1 border-l border-current/20">
-                      Tên danh mục
+                      Tên DM
                     </span>
                   </button>
-                  <span className="text-[10px] text-slate-400">
-                    VD: <code className="text-cyan-300 bg-slate-900 px-1 py-0.5 rounded font-mono">📦 Sản phẩm *{'{categoryName}'}*:</code>
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => insertCategoryVar('{categoryDescription}')}
+                    className="group flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-all active:scale-95 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border-cyan-500/30"
+                  >
+                    <Plus size={11} className="opacity-70 group-hover:opacity-100 transition-opacity" />
+                    <span className="font-mono font-bold">{'{categoryDescription}'}</span>
+                    <span className="text-[10px] opacity-80 pl-1 border-l border-current/20">
+                      Mô tả DM
+                    </span>
+                  </button>
                 </div>
                 <textarea
                   ref={categoryProductsRef}
-                  rows={4}
+                  rows={6}
                   maxLength={4096}
                   value={categoryProductsDraft}
                   onChange={(e) => setCategoryProductsDraft(e.target.value)}
-                  placeholder={`Để trống = mặc định: "${DEFAULT_CATEGORY_PRODUCTS_TEXT}"`}
+                  placeholder="Để trống = dùng mẫu mặc định (Chính sách bảo hành NW/W/FW)"
                   className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500 font-mono text-xs leading-relaxed resize-y placeholder:text-slate-500"
                 />
                 <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
