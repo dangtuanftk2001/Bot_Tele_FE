@@ -722,7 +722,7 @@ export const AccountsPage = () => {
                       rows={4}
                       value={customNotificationMessage}
                       onChange={(e) => setCustomNotificationMessage(e.target.value)}
-                      placeholder={`🔥 *HÀNG MỚI VỀ / VỪA NẠP THÊM KHO!* 🔥\n\n📦 *Sản phẩm:* {product_name}\n💰 *Giá bán:* {price}đ\n✨ *Vừa bổ sung:* +{stock_count} tài khoản\n\n👇 *Bấm nút bên dưới để đặt mua ngay:*`}
+                      placeholder={`🔥 *HÀNG MỚI VỀ / VỪA NẠP THÊM KHO!* 🔥\n\n{product_emoji} *Sản phẩm:* {product_name}\n💰 *Giá bán:* {price}đ\n✨ *Vừa bổ sung:* +{stock_count} tài khoản\n\n👇 *Bấm nút bên dưới để đặt mua ngay:*`}
                       className="w-full bg-slate-950/80 border border-slate-700/80 rounded-lg px-3.5 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono leading-relaxed resize-y"
                     />
 
@@ -730,9 +730,11 @@ export const AccountsPage = () => {
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
                       <span>Bấm chèn biến:</span>
                       {[
+                        { label: '{product_emoji}', desc: 'Emoji cố định của sản phẩm' },
                         { label: '{product_name}', desc: 'Tên sản phẩm' },
                         { label: '{price}', desc: 'Giá tiền' },
                         { label: '{stock_count}', desc: 'Số lượng nạp' },
+                        { label: '{total_stock}', desc: 'Tổng tồn kho' },
                         { label: '{description}', desc: 'Mô tả sản phẩm' },
                       ].map((tag) => (
                         <button

@@ -65,13 +65,14 @@ export const SuppliersPage = () => {
 
   const DEFAULT_RESTOCK_TEMPLATE =
     '🔥 *HÀNG MỚI VỀ / VỪA NẠP THÊM KHO!* 🔥\n\n' +
-    '📦 *Sản phẩm:* `{product_name}`\n' +
+    '{product_emoji} *Sản phẩm:* `{product_name}`\n' +
     '💰 *Giá bán:* `{price}đ`\n' +
     '✨ *Vừa bổ sung:* `+{stock_count}` tài khoản có sẵn trong kho!\n' +
     '📝 *Mô tả:* _{description}_\n\n' +
     '👇 *Bấm nút bên dưới để đặt mua ngay:*';
 
   const RESTOCK_VARS = [
+    { key: '{product_emoji}', label: 'Emoji cố định của SP' },
     { key: '{product_name}', label: 'Tên sản phẩm' },
     { key: '{price}', label: 'Giá bán shop' },
     { key: '{stock_count}', label: 'SL vừa về' },
@@ -215,6 +216,7 @@ export const SuppliersPage = () => {
   const restockPreviewText = useMemo(() => {
     const tpl = restockBroadcastTemplate.trim() || DEFAULT_RESTOCK_TEMPLATE;
     return tpl
+      .replace(/\{product_emoji\}/g, '🤖')
       .replace(/\{product_name\}/g, 'Muse AI Pro 1 Tháng')
       .replace(/\{price\}/g, '50,000')
       .replace(/\{stock_count\}/g, '10')

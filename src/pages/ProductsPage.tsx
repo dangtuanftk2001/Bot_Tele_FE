@@ -906,7 +906,7 @@ export const ProductsPage = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                    Icon Custom Emoji ID (Tùy chọn)
+                    Emoji / Icon cố định của sản phẩm (Tùy chọn)
                   </label>
                   <button
                     type="button"
@@ -921,7 +921,8 @@ export const ProductsPage = () => {
 
                 <input
                   type="text"
-                  placeholder="Ví dụ: 5368324170671202286"
+                  name="iconCustomEmojiId"
+                  placeholder="VD: 🤖 hoặc 5368324170671202286 (Custom Emoji ID)"
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3.5 py-2 text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
                   value={formData.iconCustomEmojiId}
                   onChange={(e) => setFormData({ ...formData, iconCustomEmojiId: e.target.value })}
@@ -961,7 +962,7 @@ export const ProductsPage = () => {
                 )}
 
                 <p className="text-xs text-slate-500">
-                  Icon hiển thị trước tên sản phẩm trên nút bấm của bot. Để trống nếu chưa có — nút vẫn hiển thị bình thường.
+                  Nhập emoji thường (VD: 🤖, 🎵) hoặc Custom Emoji ID Telegram. Tự động dùng cho nút sản phẩm, chi tiết sản phẩm và thông báo hàng mới về (<code className="text-blue-300">{'{product_emoji}'}</code>). Để trống sẽ tự kế thừa icon của Danh mục.
                 </p>
               </div>
 

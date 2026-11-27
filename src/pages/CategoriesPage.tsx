@@ -318,7 +318,7 @@ export const CategoriesPage = () => {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                    Icon Custom Emoji ID (Tùy chọn)
+                    Emoji / Icon cố định của danh mục (Tùy chọn)
                   </label>
                   <button
                     type="button"
@@ -333,11 +333,15 @@ export const CategoriesPage = () => {
 
                 <input
                   type="text"
-                  placeholder="Ví dụ: 5368324170671202286"
+                  name="iconCustomEmojiId"
+                  placeholder="VD: 🎵 hoặc 5368324170671202286 (Custom Emoji ID)"
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3.5 py-2 text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
                   value={formData.iconCustomEmojiId}
                   onChange={(e) => setFormData({ ...formData, iconCustomEmojiId: e.target.value })}
                 />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Dùng cho nút danh mục và tự động kế thừa cho các sản phẩm bên trong nếu sản phẩm chưa đặt emoji riêng.
+                </p>
 
                 {showIconGuide && (
                   <div className="mt-2 bg-blue-950/40 border border-blue-500/30 p-3 rounded-xl text-xs text-slate-300 space-y-2 animate-in fade-in duration-200">
