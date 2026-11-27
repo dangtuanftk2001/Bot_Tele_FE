@@ -13,6 +13,8 @@ export interface DashboardStats {
 export interface TimelinePoint {
   time: string;
   revenue: number;
+  cost: number;
+  profit: number;
   orderCount: number;
 }
 
@@ -21,6 +23,8 @@ export interface TopProduct {
   productName: string;
   quantity: number;
   revenue: number;
+  cost: number;
+  profit: number;
 }
 
 export interface PaymentMethodStat {
@@ -31,14 +35,27 @@ export interface PaymentMethodStat {
 
 export interface DashboardAnalyticsResponse {
   periodRevenue: number;
+  periodCost: number;
+  periodProfit: number;
   periodOrders: number;
   periodPaidOrders: number;
   growthRevenueRate: number | null;
+  growthProfitRate: number | null;
   growthOrdersRate: number | null;
+  profitMarginRate: number;
+  ordersMissingCostCount: number;
+  averageOrderValue: number;
+  conversionRate: number;
   totalRevenueAllTime: number;
   totalOrdersAllTime: number;
   totalCustomersAllTime: number;
   availableAccounts: number;
+  totalWalletBalance: number;
+  manualPendingOrders: number;
+  attentionOrders: number;
+  lowStockProducts: number;
+  supplierBalanceVnd: number | null;
+  supplierLowBalanceThresholdVnd: number | null;
   timeline: TimelinePoint[];
   topProducts: TopProduct[];
   paymentStats: PaymentMethodStat[];
@@ -50,9 +67,12 @@ export interface ProductAnalyticsResponse {
   productSlug: string;
   imageUrl: string | null;
   price: number;
+  costPrice: number | null;
   currentStock: number;
   totalQuantitySold: number;
   totalRevenue: number;
+  totalCost: number;
+  totalProfit: number;
   totalOrders: number;
   timeline: TimelinePoint[];
 }
@@ -68,7 +88,7 @@ export const dashboardApi = baseApi.injectEndpoints({
         if (!params || !params.start || !params.end) return '/admin/dashboard/analytics';
         return `/admin/dashboard/analytics?start=${encodeURIComponent(params.start)}&end=${encodeURIComponent(params.end)}`;
       },
-      providesTags: ['Dashboard', 'Order', 'Customer'],
+      providesTags: ['Dashboard', 'Order', 'Customer', 'Wallet', 'Product', 'Account', 'Supplier'],
     }),
     getProductAnalytics: builder.query<
       ProductAnalyticsResponse,

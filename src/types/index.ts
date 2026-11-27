@@ -29,6 +29,7 @@ export interface Product {
   slug: string;
   description: string;
   price: number;
+  costPrice?: number | null;
   imageUrl: string;
   iconCustomEmojiId?: string;
   isActive: boolean;
@@ -58,6 +59,7 @@ export interface ProductUpsertPayload {
   slug: string;
   description?: string;
   price: string;
+  costPrice?: string | null;
   imageUrl?: string;
   iconCustomEmojiId?: string;
   isActive: boolean;
@@ -77,6 +79,8 @@ export interface Account {
   id: number;
   productId: number;
   accountData: string[];
+  costPrice?: number | null;
+  importSource?: string;
   status: 'AVAILABLE' | 'SOLD' | 'RESERVED' | 'QUARANTINED';
   soldAt: string | null;
   orderCode?: string;

@@ -5,6 +5,7 @@ import { useGetProductsQuery } from '../api/productApi';
 import { Users, Upload, Trash2, Search, Filter, Eye, X, RotateCcw, ChevronDown, ShieldCheck, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Pagination } from '../components/ui/Pagination';
+import { CurrencyInput } from '../components/ui/CurrencyInput';
 import { useDebounce } from '../hooks/useDebounce';
 
 export const AccountsPage = () => {
@@ -57,6 +58,7 @@ export const AccountsPage = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [notifyCustomers, setNotifyCustomers] = useState(false);
   const [customNotificationMessage, setCustomNotificationMessage] = useState('');
+  const [importCostPrice, setImportCostPrice] = useState<string>('');
   
   const [viewAccount, setViewAccount] = useState<any | null>(null);
 
@@ -101,6 +103,15 @@ export const AccountsPage = () => {
       setManualData(new Array(accountFormatFields.length).fill(''));
     }
   }, [selectedProductId, accountFormatFields.length, manualData.length]);
+
+  useEffect(() => {
+    if (!selectedProductId) {
+      setImportCostPrice('');
+      return;
+    }
+    const prod = products.find(p => p.id.toString() === selectedProductId);
+    setImportCostPrice(prod?.costPrice != null ? String(prod.costPrice) : '');
+  }, [selectedProductId]);
 
 
 
@@ -187,6 +198,11 @@ export const AccountsPage = () => {
     }
 
     const customMsgParam = customNotificationMessage.trim() || undefined;
+    const parsedCostPrice = importCostPrice.trim() !== '' ? Number(importCostPrice) : undefined;
+    if (parsedCostPrice !== undefined && (!Number.isFinite(parsedCostPrice) || parsedCostPrice < 0)) {
+      toast.error('Giá vốn không hợp lệ (phải >= 0)');
+      return;
+    }
     
     if (importMode === 'EXCEL') {
       if (!file) {
@@ -197,6 +213,7 @@ export const AccountsPage = () => {
         const res = await importExcel({ 
           productId: Number(selectedProductId), 
           file, 
+          costPrice: parsedCostPrice,
           notifyCustomers,
           customMessage: customMsgParam
         }).unwrap();
@@ -219,6 +236,7 @@ export const AccountsPage = () => {
         await addBulkAccounts({ 
           productId: Number(selectedProductId), 
           accountDataList,
+          costPrice: parsedCostPrice,
           notifyCustomers,
           customMessage: customMsgParam
         }).unwrap();
@@ -236,6 +254,7 @@ export const AccountsPage = () => {
         await addBulkAccounts({ 
           productId: Number(selectedProductId), 
           accountDataList: [manualData],
+          costPrice: parsedCostPrice,
           notifyCustomers,
           customMessage: customMsgParam
         }).unwrap();
@@ -352,6 +371,7 @@ export const AccountsPage = () => {
                    </th>
                    <th className="p-4 font-semibold text-slate-300">ID</th>
                   <th className="p-4 font-semibold text-slate-300">Dữ liệu (Tài khoản)</th>
+                  <th className="p-4 font-semibold text-slate-300">Giá vốn</th>
                   <th className="p-4 font-semibold text-slate-300">Trạng thái</th>
                   <th className="p-4 font-semibold text-slate-300">Ngày bán</th>
                   <th className="p-4 font-semibold text-slate-300 text-right">Thao tác</th>
@@ -360,11 +380,11 @@ export const AccountsPage = () => {
               <tbody>
                 {accountsLoading ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-500">Đang tải dữ liệu...</td>
+                    <td colSpan={7} className="p-8 text-center text-slate-500">Đang tải dữ liệu...</td>
                   </tr>
                 ) : accounts.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-500">
+                    <td colSpan={7} className="p-8 text-center text-slate-500">
                       <div className="flex flex-col items-center">
                         <Users size={48} className="mb-2 opacity-20" />
                         <p>Kho đang trống</p>
@@ -388,6 +408,13 @@ export const AccountsPage = () => {
                       <td className="p-4 text-slate-400 font-mono">#{acc.id}</td>
                       <td className="p-4 font-mono text-sm text-blue-300">
                         <div className="truncate max-w-[200px]">{Array.isArray(acc.accountData) ? acc.accountData.join(' | ') : acc.accountData}</div>
+                      </td>
+                      <td className="p-4 font-mono text-xs">
+                        {acc.costPrice != null ? (
+                          <span className="text-amber-300 font-semibold">{Number(acc.costPrice).toLocaleString()}đ</span>
+                        ) : (
+                          <span className="text-slate-600">—</span>
+                        )}
                       </td>
                       <td className="p-4">
                         <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
@@ -568,6 +595,55 @@ export const AccountsPage = () => {
               )}
             </div>
             
+            {selectedProduct && (
+              <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-700/70 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                    Giá vốn nhập lô này (VNĐ / 1 tài khoản)
+                  </label>
+                  {(() => {
+                    const effectiveCost = importCostPrice.trim() !== ''
+                      ? Number(importCostPrice)
+                      : (selectedProduct.costPrice ?? NaN);
+                    if (!Number.isFinite(effectiveCost) || effectiveCost < 0 || !selectedProduct.price) return null;
+                    const profit = selectedProduct.price - effectiveCost;
+                    const margin = Math.round((profit / selectedProduct.price) * 1000) / 10;
+                    return (
+                      <span
+                        className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md border ${
+                          profit > 0
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : profit === 0
+                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                        }`}
+                      >
+                        Giá bán {selectedProduct.price.toLocaleString()}đ • {profit < 0 ? 'Lỗ ' : 'Lãi '}
+                        {profit >= 0 ? '+' : ''}
+                        {profit.toLocaleString()}đ ({margin}%)
+                      </span>
+                    );
+                  })()}
+                </div>
+                <CurrencyInput
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3.5 py-2 text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  value={importCostPrice}
+                  onChange={(val) => setImportCostPrice(val === '' ? '' : String(val))}
+                  placeholder={
+                    selectedProduct.costPrice != null
+                      ? `Mặc định SP: ${selectedProduct.costPrice.toLocaleString()}đ`
+                      : 'VD: 35.000 (để trống nếu chưa xác định)'
+                  }
+                  suffix="đ"
+                />
+                <p className="text-[11px] text-slate-400">
+                  {selectedProduct.costPrice != null
+                    ? `Tự điền giá vốn mặc định của SP (${selectedProduct.costPrice.toLocaleString()}đ). Bạn có thể sửa lại nếu lô hàng này nhập giá khác.`
+                    : 'Sản phẩm chưa cài giá vốn mặc định. Nhập giá vốn cho lô hàng này để Dashboard tự tính lợi nhuận chính xác theo từng lô (FIFO).'}
+                </p>
+              </div>
+            )}
+
             {selectedProductId && (
               <div className="flex space-x-4 mb-4">
                 <button
@@ -832,6 +908,12 @@ export const AccountsPage = () => {
                   <span className="text-slate-400 inline-block w-24">Sản phẩm:</span> 
                   <span className="text-white font-medium">
                     {products.find(p => p.id === viewAccount.productId)?.name || `ID: ${viewAccount.productId}`}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-slate-400 inline-block w-24">Giá vốn:</span>
+                  <span className="text-amber-300 font-mono font-medium">
+                    {viewAccount.costPrice != null ? `${Number(viewAccount.costPrice).toLocaleString()}đ` : 'Chưa nhập'}
                   </span>
                 </p>
                 <p>

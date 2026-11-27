@@ -90,6 +90,7 @@ export const ProductsPage = () => {
     name: string;
     slug: string;
     price: string;
+    costPrice: string;
     categoryId: string;
     description: string;
     imageUrl: string;
@@ -108,6 +109,7 @@ export const ProductsPage = () => {
     name: '',
     slug: '',
     price: '',
+    costPrice: '',
     categoryId: '',
     description: '',
     imageUrl: '',
@@ -132,6 +134,7 @@ export const ProductsPage = () => {
         name: product.name,
         slug: product.slug,
         price: String(product.price ?? 0),
+        costPrice: product.costPrice != null ? String(product.costPrice) : '',
         categoryId: product.categoryId?.toString() ?? '',
         description: product.description || '',
         imageUrl: product.imageUrl || '',
@@ -165,6 +168,7 @@ export const ProductsPage = () => {
         name: '',
         slug: '',
         price: '',
+        costPrice: '',
         categoryId: '',
         description: '',
         imageUrl: '',
@@ -194,6 +198,13 @@ export const ProductsPage = () => {
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
       toast.error('Giá sản phẩm phải lớn hơn 0!');
       return;
+    }
+    if (formData.deliveryMode !== 'EXTERNAL_API' && formData.costPrice.trim() !== '') {
+      const numericCost = Number(formData.costPrice);
+      if (!Number.isFinite(numericCost) || numericCost < 0) {
+        toast.error('Giá vốn phải lớn hơn hoặc bằng 0!');
+        return;
+      }
     }
     const numericStock = Number(formData.stockCount);
     if (formData.deliveryMode === 'MANUAL' &&
@@ -236,6 +247,9 @@ export const ProductsPage = () => {
         deliveryMode: formData.deliveryMode,
         displayType: formData.displayType,
         price: formData.price.trim(),
+        costPrice: formData.deliveryMode !== 'EXTERNAL_API'
+          ? (formData.costPrice.trim() !== '' ? formData.costPrice.trim() : null)
+          : null,
         imageUrl: formData.imageUrl.trim() || undefined,
         iconCustomEmojiId: formData.iconCustomEmojiId.trim() || undefined,
         categoryId: formData.categoryId ? Number(formData.categoryId) : null,
@@ -511,11 +525,21 @@ export const ProductsPage = () => {
                     </td>
                     <td className="p-4">
                       <div className="text-green-400 font-bold font-mono">{product.price.toLocaleString()}đ</div>
-                      {product.deliveryMode === 'EXTERNAL_API' && product.supplierCostPrice != null && (
-                        <div className="text-[11px] text-slate-400 font-mono">
-                          Vốn: {product.supplierCostPrice.toLocaleString()}đ
-                        </div>
-                      )}
+                      {(() => {
+                        const effectiveCost = product.deliveryMode === 'EXTERNAL_API'
+                          ? product.supplierCostPrice
+                          : product.costPrice;
+                        if (effectiveCost == null) return null;
+                        const estProfit = product.price - effectiveCost;
+                        return (
+                          <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1.5 flex-wrap">
+                            <span>Vốn: {effectiveCost.toLocaleString()}đ</span>
+                            <span className={estProfit >= 0 ? 'text-emerald-400/90' : 'text-rose-400 font-semibold'}>
+                              ({estProfit >= 0 ? '+' : ''}{estProfit.toLocaleString()}đ)
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="p-4">
                       {product.deliveryMode === 'EXTERNAL_API' ? (
@@ -789,6 +813,48 @@ export const ProductsPage = () => {
                   </select>
                 </div>
               </div>
+
+              {formData.deliveryMode !== 'EXTERNAL_API' && (
+                <div className="bg-slate-900/70 border border-slate-700/70 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                      Giá vốn mặc định (VNĐ)
+                    </label>
+                    {(() => {
+                      const p = Number(formData.price);
+                      const c = formData.costPrice.trim() !== '' ? Number(formData.costPrice) : NaN;
+                      if (!Number.isFinite(p) || p <= 0 || !Number.isFinite(c) || c < 0) return null;
+                      const profit = p - c;
+                      const margin = Math.round((profit / p) * 1000) / 10;
+                      return (
+                        <span
+                          className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md border ${
+                            profit > 0
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : profit === 0
+                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                          }`}
+                        >
+                          {profit < 0 ? 'Bán lỗ ' : 'Lãi '}
+                          {profit >= 0 ? '+' : ''}
+                          {profit.toLocaleString()}đ ({margin}%)
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  <CurrencyInput
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3.5 py-2 text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    value={formData.costPrice}
+                    onChange={(val) => setFormData({ ...formData, costPrice: val === '' ? '' : String(val) })}
+                    placeholder="VD: 35.000 (để trống nếu chưa xác định)"
+                    suffix="đ"
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    Tự động điền làm giá vốn khi nạp kho (có thể sửa riêng cho từng lô nhập) và dùng để tính lãi gộp trên Dashboard.
+                  </p>
+                </div>
+              )}
 
               {/* Banner Hướng Dẫn & Cảnh Báo Chế Độ Giao Hàng */}
               {formData.deliveryMode === 'EXTERNAL_API' ? (
@@ -1162,6 +1228,22 @@ export const ProductsPage = () => {
                   <p><span className="text-slate-400">Tên SP:</span> <span className="text-white font-medium">{viewProductInfo.name}</span></p>
                   <p><span className="text-slate-400">ID hệ thống:</span> <span className="text-slate-400 font-mono">#{viewProductInfo.id}</span></p>
                   <p><span className="text-slate-400">Giá:</span> <span className="text-green-400 font-bold">{viewProductInfo.price.toLocaleString()}đ</span></p>
+                  {(() => {
+                    const effectiveCost = viewProductInfo.deliveryMode === 'EXTERNAL_API'
+                      ? viewProductInfo.supplierCostPrice
+                      : viewProductInfo.costPrice;
+                    if (effectiveCost == null) return null;
+                    const estProfit = viewProductInfo.price - effectiveCost;
+                    return (
+                      <p>
+                        <span className="text-slate-400">Giá vốn:</span>{' '}
+                        <span className="text-amber-300 font-mono font-semibold">{effectiveCost.toLocaleString()}đ</span>{' '}
+                        <span className={`text-xs font-mono ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                          (Lãi {estProfit >= 0 ? '+' : ''}{estProfit.toLocaleString()}đ)
+                        </span>
+                      </p>
+                    );
+                  })()}
                   <p><span className="text-slate-400">Danh mục ID:</span> <span className="text-white">{viewProductInfo.categoryId}</span></p>
                   <p>
                     <span className="text-slate-400">Trạng thái:</span>
