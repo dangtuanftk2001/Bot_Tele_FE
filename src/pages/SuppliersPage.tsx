@@ -64,12 +64,11 @@ export const SuppliersPage = () => {
   const [lowBalanceThresholdVnd, setLowBalanceThresholdVnd] = useState(200000);
 
   const DEFAULT_RESTOCK_TEMPLATE =
-    '🔥 *HÀNG MỚI VỀ / VỪA NẠP THÊM KHO!* 🔥\n\n' +
-    '{product_emoji} *Sản phẩm:* `{product_name}`\n' +
-    '💰 *Giá bán:* `{price}đ`\n' +
-    '✨ *Vừa bổ sung:* `+{stock_count}` tài khoản có sẵn trong kho!\n' +
-    '📝 *Mô tả:* _{description}_\n\n' +
-    '👇 *Bấm nút bên dưới để đặt mua ngay:*';
+    '[e:5864125355551364392] *THÔNG BÁO CÓ HÀNG MỚI!*\n\n' +
+    '{product_emoji} *{product_name}*\n' +
+    '[e:5197434882321567830] Giá bán: *{price} VNĐ*\n' +
+    '[e:5443127283898405358] Thêm: *+{stock_count}* sản phẩm\n' +
+    '[e:5229064374403998351] Tổng còn: *{total_stock}* sản phẩm';
 
   const RESTOCK_VARS = [
     { key: '{product_emoji}', label: 'Emoji cố định của SP' },
@@ -655,12 +654,9 @@ export const SuppliersPage = () => {
                     <pre className="whitespace-pre-wrap break-words text-xs text-slate-200 font-sans leading-relaxed">
                       {restockPreviewText}
                     </pre>
-                    <div className="flex gap-2 pt-1">
-                      <span className="flex-1 text-center py-1 rounded bg-slate-800 border border-slate-700 text-[11px] text-slate-200 font-semibold">
-                        🛒 Mua Ngay
-                      </span>
-                      <span className="flex-1 text-center py-1 rounded bg-slate-800 border border-slate-700 text-[11px] text-slate-200 font-semibold">
-                        📜 Xem Menu
+                    <div className="pt-1">
+                      <span className="block w-full text-center py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold shadow-sm">
+                        🛒 Mua ngay
                       </span>
                     </div>
                   </div>

@@ -722,7 +722,7 @@ export const AccountsPage = () => {
                       rows={4}
                       value={customNotificationMessage}
                       onChange={(e) => setCustomNotificationMessage(e.target.value)}
-                      placeholder={`🔥 *HÀNG MỚI VỀ / VỪA NẠP THÊM KHO!* 🔥\n\n{product_emoji} *Sản phẩm:* {product_name}\n💰 *Giá bán:* {price}đ\n✨ *Vừa bổ sung:* +{stock_count} tài khoản\n\n👇 *Bấm nút bên dưới để đặt mua ngay:*`}
+                      placeholder={`[e:5864125355551364392] *THÔNG BÁO CÓ HÀNG MỚI!*\n\n{product_emoji} *{product_name}*\n[e:5197434882321567830] Giá bán: *{price} VNĐ*\n[e:5443127283898405358] Thêm: *+{stock_count}* sản phẩm\n[e:5229064374403998351] Tổng còn: *{total_stock}* sản phẩm`}
                       className="w-full bg-slate-950/80 border border-slate-700/80 rounded-lg px-3.5 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono leading-relaxed resize-y"
                     />
 
