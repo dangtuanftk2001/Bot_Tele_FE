@@ -922,11 +922,42 @@ export const ProductsPage = () => {
                 <input
                   type="text"
                   name="iconCustomEmojiId"
-                  placeholder="VD: 🤖 hoặc 5368324170671202286 (Custom Emoji ID)"
+                  placeholder={(() => {
+                    const selectedCat = categories.find((c: any) => String(c.id) === formData.categoryId);
+                    return selectedCat?.iconCustomEmojiId
+                      ? `Đang dùng chung từ danh mục: ${selectedCat.iconCustomEmojiId}`
+                      : 'VD: 🤖 hoặc 5368324170671202286 (Custom Emoji ID)';
+                  })()}
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3.5 py-2 text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
                   value={formData.iconCustomEmojiId}
                   onChange={(e) => setFormData({ ...formData, iconCustomEmojiId: e.target.value })}
                 />
+
+                {(() => {
+                  const selectedCat = categories.find((c: any) => String(c.id) === formData.categoryId);
+                  if (!selectedCat?.iconCustomEmojiId) return null;
+                  const isOverridden = formData.iconCustomEmojiId.trim().length > 0;
+                  return (
+                    <div className="flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/70">
+                      <span className="text-slate-300">
+                        {isOverridden ? (
+                          <>Đang dùng emoji riêng (ghi đè emoji danh mục <code className="text-blue-300 font-mono">{selectedCat.iconCustomEmojiId}</code>).</>
+                        ) : (
+                          <>Mặc định dùng chung emoji của danh mục <b>{selectedCat.name}</b>: <code className="text-emerald-300 font-mono">{selectedCat.iconCustomEmojiId}</code></>
+                        )}
+                      </span>
+                      {isOverridden && (
+                        <button
+                          type="button"
+                          onClick={() => setFormData({ ...formData, iconCustomEmojiId: '' })}
+                          className="shrink-0 text-blue-400 hover:text-blue-300 font-medium underline cursor-pointer"
+                        >
+                          Dùng theo danh mục
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {showIconGuide && (
                   <div className="bg-blue-950/40 border border-blue-500/30 p-3.5 rounded-xl text-xs text-slate-300 space-y-2.5 animate-in fade-in duration-200">
