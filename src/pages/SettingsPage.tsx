@@ -135,9 +135,16 @@ export const SettingsPage = () => {
 
   // Bản sao hiển thị của MenuBotHandler.DEFAULT_WELCOME_TEMPLATE (backend là nguồn sự thật).
   const DEFAULT_WELCOME_TEMPLATE =
-    '🛒 *Xin chào {firstName}! Chào mừng đến với BotShop!*\n\n' +
-    'Cửa hàng số tự động — mua hàng nhanh, nhận hàng ngay.\n\n' +
-    'Hãy chọn một chức năng bên dưới ↓';
+    '🤖 *DTPREMIUM - THẾ GIỚI AI SIÊU TIẾT KIỆM*\n\n' +
+    '[e:5864125355551364392] *Xin chào {firstName}!* Chào mừng bạn đến với hệ thống cung cấp tài khoản AI & dịch vụ tự động 24/7.\n\n' +
+    '[e:6181487163431984652] *Hướng dẫn mua hàng nhanh:*\n' +
+    '1️⃣ Bấm nút *Danh mục* để xem sản phẩm & giá bán.\n' +
+    '2️⃣ Chọn sản phẩm cần mua → bấm *Mua ngay* và nhập số lượng.\n' +
+    '3️⃣ Thanh toán bằng *Chuyển khoản QR* hoặc *Ví* _(nạp tự động 24/7)_.\n' +
+    '4️⃣ Hệ thống tự động giao tài khoản ngay sau khi thanh toán thành công!\n\n' +
+    '[e:5312361253610475399] *Danh mục* • [e:5332455502917949981] *Ví* • [e:5409048419211682843] *Nạp tiền* • [e:5197269100878907942] *Lịch sử*\n' +
+    '[e:6257917132961483195] *Hỗ trợ / Bảo hành:* @dangtuanpremium\n\n' +
+    '👇 *Hãy chọn một chức năng bên dưới:*';
 
   const [welcomeDraft, setWelcomeDraft] = useState('');
   const welcomeRef = useRef<HTMLTextAreaElement>(null);
