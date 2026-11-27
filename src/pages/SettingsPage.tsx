@@ -129,6 +129,14 @@ export const SettingsPage = () => {
       fallback: 'Nếu chưa đặt username sẽ tự động thay bằng Họ và tên',
       color: 'bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border-purple-500/30',
     },
+    {
+      key: '{supportTelegram}',
+      label: 'Tele Admin hỗ trợ',
+      example: '@admin_shop',
+      desc: 'Tự động lấy username Telegram Admin đã cấu hình (Hồ sơ Admin / Cài đặt Bot)',
+      fallback: 'Nếu chưa điền sẽ hiển thị "Admin"',
+      color: 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/30',
+    },
   ];
 
   const [showVariableGuide, setShowVariableGuide] = useState(true);
@@ -143,7 +151,7 @@ export const SettingsPage = () => {
     '[e:6258104307636242778] Thanh toán bằng *Chuyển khoản QR* hoặc *Ví* _(nạp tự động 24/7)_.\n' +
     '[e:6258156585978170743] Hệ thống tự động giao tài khoản ngay sau khi thanh toán thành công!\n\n' +
     '[e:5312361253610475399] *Danh mục* • [e:6088990159334808217] *Ví* • [e:5409048419211682843] *Nạp tiền* • [e:5197269100878907942] *Lịch sử*\n' +
-    '[e:6257917132961483195] *Hỗ trợ / Bảo hành:* @dangtuanpremium\n\n' +
+    '[e:6257917132961483195] *Hỗ trợ / Bảo hành:* {supportTelegram}\n\n' +
     '👇 *Hãy chọn một chức năng bên dưới:*';
 
   const [welcomeDraft, setWelcomeDraft] = useState('');
@@ -172,6 +180,7 @@ export const SettingsPage = () => {
     '[e:5197288647275071607] *FW: Full Warranty*\n' +
     '• *BẢO HÀNH TRỌN VÒNG ĐỜI GÓI*\n' +
     '• Yên tâm sử dụng đến giây cuối cùng!\n\n' +
+    '[e:6257917132961483195] *Hỗ trợ / Bảo hành:* {supportTelegram}\n\n' +
     '──────────────────────\n' +
     '[e:5463392464314315076] _Chọn sản phẩm bên dưới để xem giá & mua ngay:_';
 
@@ -347,7 +356,7 @@ export const SettingsPage = () => {
 
 *Chính sách & Bảo hành:*
 • Bảo hành 1 đổi 1 trong 24h nếu tài khoản bị lỗi.
-• Hỗ trợ kỹ thuật 24/7 qua nút Liên hệ Admin.
+• Hỗ trợ / Bảo hành 24/7: {supportTelegram}
 
 *Các lệnh nhanh:*
 \`/start\` — Khởi động Bot
@@ -705,7 +714,7 @@ export const SettingsPage = () => {
                     placeholder="VD: @admin_support"
                     className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-xs"
                   />
-                  <p className="text-[10px] text-slate-500 mt-1">Hiển thị ở nút "Liên hệ Admin"</p>
+                  <p className="text-[10px] text-slate-500 mt-1">Tự động hiển thị ở lời chào, bảo hành & nút "Hỗ trợ / Bảo hành"</p>
                 </div>
 
                 <div>
@@ -1007,6 +1016,17 @@ export const SettingsPage = () => {
                     <span className="font-mono font-bold">{'{categoryDescription}'}</span>
                     <span className="text-[10px] opacity-80 pl-1 border-l border-current/20">
                       Mô tả DM
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertCategoryVar('{supportTelegram}')}
+                    className="group flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-all active:scale-95 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/30"
+                  >
+                    <Plus size={11} className="opacity-70 group-hover:opacity-100 transition-opacity" />
+                    <span className="font-mono font-bold">{'{supportTelegram}'}</span>
+                    <span className="text-[10px] opacity-80 pl-1 border-l border-current/20">
+                      Tele Admin
                     </span>
                   </button>
                 </div>
