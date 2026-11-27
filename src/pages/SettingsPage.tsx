@@ -135,7 +135,7 @@ export const SettingsPage = () => {
 
   // Bản sao hiển thị của MenuBotHandler.DEFAULT_WELCOME_TEMPLATE (backend là nguồn sự thật).
   const DEFAULT_WELCOME_TEMPLATE =
-    '🤖 *DTPREMIUM - THẾ GIỚI AI SIÊU TIẾT KIỆM*\n\n' +
+    '[e:6075364830854783181] *DTPREMIUM - THẾ GIỚI AI SIÊU TIẾT KIỆM*\n\n' +
     '[e:5864125355551364392] *Xin chào {firstName}!* Chào mừng bạn đến với hệ thống cung cấp tài khoản AI & dịch vụ tự động 24/7.\n\n' +
     '[e:6181487163431984652] *Hướng dẫn mua hàng nhanh:*\n' +
     '1️⃣ Bấm nút *Danh mục* để xem sản phẩm & giá bán.\n' +
