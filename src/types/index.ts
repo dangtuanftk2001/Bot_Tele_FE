@@ -294,6 +294,9 @@ export interface SupplierConfig {
   isActive: boolean;
   timeoutMs: number;
   syncIntervalSeconds: number;
+  restockBroadcastEnabled?: boolean;
+  restockCooldownMinutes?: number;
+  restockBroadcastTemplate?: string | null;
   priceIncreaseGuard: 'BLOCK_ON_ANY_INCREASE' | 'BLOCK_ON_LOSS';
   defaultPricingMode: 'MARKUP_PERCENT' | 'MARKUP_FIXED' | 'FIXED';
   defaultMarkupValue: number;
@@ -327,6 +330,9 @@ export interface SupplierConfigUpdateRequest {
   isActive?: boolean;
   timeoutMs?: number;
   syncIntervalSeconds?: number;
+  restockBroadcastEnabled?: boolean;
+  restockCooldownMinutes?: number;
+  restockBroadcastTemplate?: string | null;
   priceIncreaseGuard?: 'BLOCK_ON_ANY_INCREASE' | 'BLOCK_ON_LOSS';
   defaultPricingMode?: 'MARKUP_PERCENT' | 'MARKUP_FIXED' | 'FIXED';
   defaultMarkupValue?: number;

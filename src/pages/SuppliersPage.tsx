@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   useGetDefaultSupplierQuery,
   useUpdateDefaultSupplierMutation,
@@ -57,7 +57,27 @@ export const SuppliersPage = () => {
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [isActive, setIsActive] = useState(false);
   const [syncIntervalSeconds, setSyncIntervalSeconds] = useState(60);
+  const [restockBroadcastEnabled, setRestockBroadcastEnabled] = useState(true);
+  const [restockCooldownMinutes, setRestockCooldownMinutes] = useState(30);
+  const [restockBroadcastTemplate, setRestockBroadcastTemplate] = useState('');
+  const restockTemplateRef = useRef<HTMLTextAreaElement>(null);
   const [lowBalanceThresholdVnd, setLowBalanceThresholdVnd] = useState(200000);
+
+  const DEFAULT_RESTOCK_TEMPLATE =
+    '🔥 *HÀNG MỚI VỀ / VỪA NẠP THÊM KHO!* 🔥\n\n' +
+    '📦 *Sản phẩm:* `{product_name}`\n' +
+    '💰 *Giá bán:* `{price}đ`\n' +
+    '✨ *Vừa bổ sung:* `+{stock_count}` tài khoản có sẵn trong kho!\n' +
+    '📝 *Mô tả:* _{description}_\n\n' +
+    '👇 *Bấm nút bên dưới để đặt mua ngay:*';
+
+  const RESTOCK_VARS = [
+    { key: '{product_name}', label: 'Tên sản phẩm' },
+    { key: '{price}', label: 'Giá bán shop' },
+    { key: '{stock_count}', label: 'SL vừa về' },
+    { key: '{total_stock}', label: 'Tổng tồn kho' },
+    { key: '{description}', label: 'Mô tả SP' },
+  ];
   const [priceIncreaseGuard, setPriceIncreaseGuard] = useState<'BLOCK_ON_ANY_INCREASE' | 'BLOCK_ON_LOSS'>(
     'BLOCK_ON_ANY_INCREASE'
   );
@@ -91,6 +111,9 @@ export const SuppliersPage = () => {
     setBaseUrl(supplier.baseUrl || 'https://tunvnmmo.duckdns.org');
     setIsActive(Boolean(supplier.isActive));
     setSyncIntervalSeconds(supplier.syncIntervalSeconds ?? 60);
+    setRestockBroadcastEnabled(supplier.restockBroadcastEnabled ?? true);
+    setRestockCooldownMinutes(supplier.restockCooldownMinutes ?? 30);
+    setRestockBroadcastTemplate(supplier.restockBroadcastTemplate || '');
     setLowBalanceThresholdVnd(supplier.lowBalanceThresholdVnd ?? 200000);
     setPriceIncreaseGuard(supplier.priceIncreaseGuard || 'BLOCK_ON_ANY_INCREASE');
     setDefaultPricingMode(supplier.defaultPricingMode || 'MARKUP_PERCENT');
@@ -173,6 +196,32 @@ export const SuppliersPage = () => {
     });
   }, [remoteProducts, catalogSearch, onlyInStock, onlyUnlinked]);
 
+  const insertRestockVar = (token: string) => {
+    const el = restockTemplateRef.current;
+    if (!el) {
+      setRestockBroadcastTemplate((prev) => prev + token);
+      return;
+    }
+    const start = el.selectionStart ?? restockBroadcastTemplate.length;
+    const end = el.selectionEnd ?? start;
+    const next = restockBroadcastTemplate.slice(0, start) + token + restockBroadcastTemplate.slice(end);
+    setRestockBroadcastTemplate(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + token.length, start + token.length);
+    });
+  };
+
+  const restockPreviewText = useMemo(() => {
+    const tpl = restockBroadcastTemplate.trim() || DEFAULT_RESTOCK_TEMPLATE;
+    return tpl
+      .replace(/\{product_name\}/g, 'Muse AI Pro 1 Tháng')
+      .replace(/\{price\}/g, '50,000')
+      .replace(/\{stock_count\}/g, '10')
+      .replace(/\{total_stock\}/g, '12')
+      .replace(/\{description\}/g, 'Tài khoản giao tự động ngay sau khi thanh toán');
+  }, [restockBroadcastTemplate]);
+
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -182,6 +231,9 @@ export const SuppliersPage = () => {
         apiKey: apiKeyInput.trim() || undefined,
         isActive,
         syncIntervalSeconds: Number(syncIntervalSeconds) || 60,
+        restockBroadcastEnabled,
+        restockCooldownMinutes: Math.max(0, Number(restockCooldownMinutes) || 0),
+        restockBroadcastTemplate: restockBroadcastTemplate.trim(),
         lowBalanceThresholdVnd: Number(lowBalanceThresholdVnd) || 0,
         priceIncreaseGuard,
         defaultPricingMode,
@@ -494,6 +546,125 @@ export const SuppliersPage = () => {
                 </select>
               </div>
             </div>
+
+            {/* Tự động phát sóng hàng mới về tới khách */}
+            <div className="pt-4 border-t border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div className="space-y-1">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={restockBroadcastEnabled}
+                    onChange={(e) => setRestockBroadcastEnabled(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-500 rounded"
+                  />
+                  <span className="text-sm font-semibold text-white">
+                    Tự động phát sóng thông báo hàng mới về tới khách
+                  </span>
+                </label>
+                <p className="text-[11px] text-slate-400">
+                  Mỗi khi sản phẩm nguồn API đang mở bán tăng tồn kho, Bot tự gửi tin &ldquo;🔥 HÀNG MỚI VỀ&rdquo; kèm nút 🛒 Mua Ngay cho toàn bộ khách hàng.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">
+                  Giãn cách chống spam mỗi sản phẩm (phút)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={1440}
+                  disabled={!restockBroadcastEnabled}
+                  value={restockCooldownMinutes}
+                  onChange={(e) => setRestockCooldownMinutes(Number(e.target.value))}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white font-mono disabled:opacity-50"
+                />
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Khuyên dùng 30 phút (nhập 0 nếu muốn báo mỗi lần tồn tăng không giới hạn).
+                </p>
+              </div>
+            </div>
+
+            {restockBroadcastEnabled && (
+              <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-200">
+                      Nội dung tin nhắn phát sóng hàng mới về (tùy chỉnh)
+                    </label>
+                    <p className="text-[11px] text-slate-400">
+                      Hỗ trợ Markdown Telegram (*đậm*, _nghiêng_, `code`). Luôn dùng <strong className="text-emerald-400">giá bán của shop</strong> và đính kèm nút 🛒 Mua Ngay.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRestockBroadcastTemplate(DEFAULT_RESTOCK_TEMPLATE)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[11px] font-semibold border border-slate-700 transition-colors"
+                    >
+                      Chèn mẫu mặc định
+                    </button>
+                    {restockBroadcastTemplate.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => setRestockBroadcastTemplate('')}
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold border border-slate-700 transition-colors"
+                      >
+                        Về mặc định
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-slate-400 mr-1">Chèn biến:</span>
+                  {RESTOCK_VARS.map((v) => (
+                    <button
+                      key={v.key}
+                      type="button"
+                      onClick={() => insertRestockVar(v.key)}
+                      className="px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] transition-colors"
+                    >
+                      <span className="font-mono font-bold">{v.key}</span>
+                      <span className="opacity-75 ml-1">({v.label})</span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  <div>
+                    <textarea
+                      ref={restockTemplateRef}
+                      rows={6}
+                      maxLength={4096}
+                      value={restockBroadcastTemplate}
+                      onChange={(e) => setRestockBroadcastTemplate(e.target.value)}
+                      placeholder={`Để trống = dùng mẫu mặc định:\n${DEFAULT_RESTOCK_TEMPLATE}`}
+                      className="w-full bg-slate-950/90 border border-slate-700 rounded-lg px-3.5 py-2.5 text-white font-mono text-xs leading-relaxed resize-y placeholder:text-slate-500"
+                    />
+                    <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1">
+                      <span>Để trống nếu muốn dùng lại mẫu mặc định của hệ thống.</span>
+                      <span className="font-mono">{restockBroadcastTemplate.length} / 4096</span>
+                    </div>
+                  </div>
+                  <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-3 space-y-2">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">
+                      Xem trước tin nhắn khách nhận (ví dụ)
+                    </div>
+                    <pre className="whitespace-pre-wrap break-words text-xs text-slate-200 font-sans leading-relaxed">
+                      {restockPreviewText}
+                    </pre>
+                    <div className="flex gap-2 pt-1">
+                      <span className="flex-1 text-center py-1 rounded bg-slate-800 border border-slate-700 text-[11px] text-slate-200 font-semibold">
+                        🛒 Mua Ngay
+                      </span>
+                      <span className="flex-1 text-center py-1 rounded bg-slate-800 border border-slate-700 text-[11px] text-slate-200 font-semibold">
+                        📜 Xem Menu
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Công thức giá sản phẩm Dropship */}
