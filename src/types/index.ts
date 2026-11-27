@@ -299,6 +299,7 @@ export interface SupplierConfig {
   lastBalanceCheckedAt?: string | null;
   buffEnabled: boolean;
   buffCategoryId?: number | null;
+  buffPriceLabel?: string | null;
   buffPricingMode: 'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT';
   buffMarkupValue: number;
   buffMinProfit: number;
@@ -322,6 +323,7 @@ export interface SupplierConfigUpdateRequest {
   lowBalanceThresholdVnd?: number;
   buffEnabled?: boolean;
   buffCategoryId?: number | null;
+  buffPriceLabel?: string | null;
   buffPricingMode?: 'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT';
   buffMarkupValue?: number;
   buffMinProfit?: number;

@@ -73,6 +73,7 @@ export const SuppliersPage = () => {
   // Buff Token config
   const [buffEnabled, setBuffEnabled] = useState(false);
   const [buffCategoryId, setBuffCategoryId] = useState<string>('');
+  const [buffPriceLabel, setBuffPriceLabel] = useState<string>('');
   const [buffPricingMode, setBuffPricingMode] = useState<'PER_BILLION' | 'FIXED_PER_ORDER' | 'PERCENT'>('PER_BILLION');
   const [buffMarkupValue, setBuffMarkupValue] = useState(500);
   const [buffMinProfit, setBuffMinProfit] = useState(2000);
@@ -99,6 +100,7 @@ export const SuppliersPage = () => {
     setRoundingStep(supplier.roundingStep ?? 1000);
     setBuffEnabled(Boolean(supplier.buffEnabled));
     setBuffCategoryId(supplier.buffCategoryId ? String(supplier.buffCategoryId) : '');
+    setBuffPriceLabel(supplier.buffPriceLabel || '');
     setBuffPricingMode(supplier.buffPricingMode || 'PER_BILLION');
     setBuffMarkupValue(supplier.buffMarkupValue ?? 500);
     setBuffMinProfit(supplier.buffMinProfit ?? 2000);
@@ -162,6 +164,7 @@ export const SuppliersPage = () => {
         roundingStep: Number(roundingStep) || 1000,
         buffEnabled,
         buffCategoryId: buffCategoryId ? Number(buffCategoryId) : null,
+        buffPriceLabel: buffPriceLabel.trim() || null,
         buffPricingMode,
         buffMarkupValue: Number(buffMarkupValue) || 0,
         buffMinProfit: Number(buffMinProfit) || 0,
@@ -559,22 +562,45 @@ export const SuppliersPage = () => {
               </label>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">
-                Danh mục hiển thị nút Buff Token trên Bot
-              </label>
-              <select
-                value={buffCategoryId}
-                onChange={(e) => setBuffCategoryId(e.target.value)}
-                className="w-full md:w-1/2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-              >
-                <option value="">-- Tự động: Danh mục có chữ &quot;Muse&quot; (VD: Muse AI) --</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">
+                  Danh mục hiển thị nút Buff Token trên Bot
+                </label>
+                <select
+                  value={buffCategoryId}
+                  onChange={(e) => setBuffCategoryId(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+                >
+                  <option value="">-- Tự động: Danh mục có chữ &quot;Muse&quot; (VD: Muse AI) --</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">
+                  Giá hiển thị trên nút &amp; hướng dẫn (tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={buffPriceLabel}
+                  onChange={(e) => setBuffPriceLabel(e.target.value)}
+                  placeholder="VD: 3,000đ/1B (để trống nếu chỉ hiện tên)"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white"
+                />
+                <div className="text-[11px] text-slate-400 mt-1">
+                  Xem trước nút:{' '}
+                  <span className="text-amber-300 font-semibold">
+                    {buffPriceLabel.trim()
+                      ? `⚡ Buff Token Muse AI - ${buffPriceLabel.trim()}`
+                      : '⚡ Buff Token Muse AI'}
+                  </span>
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
