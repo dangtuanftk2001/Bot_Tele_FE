@@ -1,5 +1,5 @@
 import { baseApi } from './baseApi';
-import { BotConfig, ConnectBotRequest, BotConfigSaveRequest, DisconnectBotRequest, SetupStatus, WelcomeMessageRequest } from '../types';
+import { BotConfig, ConnectBotRequest, BotConfigSaveRequest, DisconnectBotRequest, SetupStatus, WelcomeMessageRequest, MenuMessagesRequest } from '../types';
 
 export const botConfigApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -38,6 +38,14 @@ export const botConfigApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+    updateMenuMessages: builder.mutation<BotConfig, MenuMessagesRequest>({
+      query: (body) => ({
+        url: '/admin/bot-config/messages/menu',
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['BotConfig'],
+    }),
     disconnectBot: builder.mutation<void, DisconnectBotRequest>({
       query: (body) => ({
         url: '/admin/bot-config/disconnect',
@@ -60,6 +68,7 @@ export const {
   useUpdateBotConfigMutation,
   useUpdateWelcomeMessageMutation,
   useTestWelcomeMessageMutation,
+  useUpdateMenuMessagesMutation,
   useDisconnectBotMutation,
   useGetSetupStatusQuery,
 } = botConfigApi;

@@ -10,6 +10,7 @@ import {
   useUpdateBotConfigMutation,
   useUpdateWelcomeMessageMutation,
   useTestWelcomeMessageMutation,
+  useUpdateMenuMessagesMutation,
   useDisconnectBotMutation,
 } from '../api/botConfigApi';
 import { CurrencyInput } from '../components/ui/CurrencyInput';
@@ -143,6 +144,15 @@ export const SettingsPage = () => {
   const [updateWelcome, { isLoading: isSavingWelcome }] = useUpdateWelcomeMessageMutation();
   const [testWelcome, { isLoading: isTestingWelcome }] = useTestWelcomeMessageMutation();
 
+  // ==================== TIN NHẮN MENU DANH MỤC & SẢN PHẨM ====================
+  const DEFAULT_CATEGORY_MENU_TEXT = 'Vui lòng chọn danh mục bạn quan tâm 👇';
+  const DEFAULT_CATEGORY_PRODUCTS_TEXT = 'Dưới đây là các sản phẩm thuộc danh mục này:';
+
+  const [categoryMenuDraft, setCategoryMenuDraft] = useState('');
+  const [categoryProductsDraft, setCategoryProductsDraft] = useState('');
+  const categoryProductsRef = useRef<HTMLTextAreaElement>(null);
+  const [updateMenuMessages, { isLoading: isSavingMenuMessages }] = useUpdateMenuMessagesMutation();
+
   useEffect(() => {
     if (botConfig) {
       setBotFormData({
@@ -155,6 +165,8 @@ export const SettingsPage = () => {
         contactPhone: botConfig.contactPhone || '',
       });
       setWelcomeDraft(botConfig.welcomeMessage || '');
+      setCategoryMenuDraft(botConfig.categoryMenuMessage || '');
+      setCategoryProductsDraft(botConfig.categoryProductsMessage || '');
     }
   }, [botConfig]);
 
@@ -200,6 +212,34 @@ export const SettingsPage = () => {
     } catch (err: any) {
       // Thông điệp này đến thẳng từ parser của Telegram, ví dụ "can't parse entities".
       toast.error(err?.data?.message || err?.error || 'Gửi thử thất bại');
+    }
+  };
+
+  const insertCategoryVar = (token: string) => {
+    const el = categoryProductsRef.current;
+    if (!el) {
+      setCategoryProductsDraft((prev) => prev + token);
+      return;
+    }
+    const start = el.selectionStart ?? categoryProductsDraft.length;
+    const end = el.selectionEnd ?? start;
+    const next = categoryProductsDraft.slice(0, start) + token + categoryProductsDraft.slice(end);
+    setCategoryProductsDraft(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + token.length, start + token.length);
+    });
+  };
+
+  const handleSaveMenuMessages = async () => {
+    try {
+      await updateMenuMessages({
+        categoryMenuMessage: categoryMenuDraft.trim() || undefined,
+        categoryProductsMessage: categoryProductsDraft.trim() || undefined,
+      }).unwrap();
+      toast.success('Đã lưu tin nhắn menu danh mục & sản phẩm!');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.error || 'Lưu tin nhắn menu thất bại');
     }
   };
 
@@ -832,6 +872,129 @@ export const SettingsPage = () => {
               >
                 {isSavingWelcome ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
                 <span>Lưu lời chào</span>
+              </button>
+            </div>
+          </div>
+
+          {/* ===== Tin nhắn Menu Danh mục & Sản phẩm — Không cần mật khẩu Admin ===== */}
+          <div className="glass p-6 rounded-2xl border border-slate-800 shadow-xl lg:col-span-3 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center">
+                  <BookOpen size={22} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">Tin nhắn Menu Danh mục & Sản phẩm</h3>
+                  <p className="text-xs text-slate-400">
+                    Tùy chỉnh lời dẫn khi khách bấm "🛒 Xem sản phẩm" và khi bấm vào 1 danh mục. Hỗ trợ Markdown Telegram (*đậm*, _nghiêng_, `code`).
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoryMenuDraft('');
+                  setCategoryProductsDraft('');
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold border border-slate-700 transition-colors self-start sm:self-auto"
+              >
+                <RotateCcw size={13} />
+                Đưa cả 2 về mặc định
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Ô 1: Khi bấm "Xem sản phẩm" */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-200">
+                    1. Khi khách bấm "🛒 Xem sản phẩm"
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryMenuDraft(DEFAULT_CATEGORY_MENU_TEXT)}
+                    className="text-[11px] text-cyan-400 hover:text-cyan-300 transition-colors font-medium"
+                  >
+                    Chèn mẫu mặc định
+                  </button>
+                </div>
+                <textarea
+                  rows={4}
+                  maxLength={4096}
+                  value={categoryMenuDraft}
+                  onChange={(e) => setCategoryMenuDraft(e.target.value)}
+                  placeholder={`Để trống = mặc định: "${DEFAULT_CATEGORY_MENU_TEXT}"`}
+                  className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500 font-mono text-xs leading-relaxed resize-y placeholder:text-slate-500"
+                />
+                <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                  <span>Hiển thị phía trên các nút chọn danh mục (và khi bấm Quay lại / Làm mới menu).</span>
+                  <span className={`font-mono shrink-0 ${categoryMenuDraft.length > 4000 ? 'text-rose-400 font-bold' : ''}`}>
+                    {categoryMenuDraft.length} / 4096
+                  </span>
+                </div>
+              </div>
+
+              {/* Ô 2: Khi bấm vào 1 danh mục */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-200">
+                    2. Khi khách bấm vào 1 danh mục
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryProductsDraft(DEFAULT_CATEGORY_PRODUCTS_TEXT)}
+                    className="text-[11px] text-cyan-400 hover:text-cyan-300 transition-colors font-medium"
+                  >
+                    Chèn mẫu mặc định
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => insertCategoryVar('{categoryName}')}
+                    className="group flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-all active:scale-95 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border-cyan-500/30"
+                  >
+                    <Plus size={11} className="opacity-70 group-hover:opacity-100 transition-opacity" />
+                    <span className="font-mono font-bold">{'{categoryName}'}</span>
+                    <span className="text-[10px] opacity-80 pl-1 border-l border-current/20">
+                      Tên danh mục
+                    </span>
+                  </button>
+                  <span className="text-[10px] text-slate-400">
+                    VD: <code className="text-cyan-300 bg-slate-900 px-1 py-0.5 rounded font-mono">📦 Sản phẩm *{'{categoryName}'}*:</code>
+                  </span>
+                </div>
+                <textarea
+                  ref={categoryProductsRef}
+                  rows={4}
+                  maxLength={4096}
+                  value={categoryProductsDraft}
+                  onChange={(e) => setCategoryProductsDraft(e.target.value)}
+                  placeholder={`Để trống = mặc định: "${DEFAULT_CATEGORY_PRODUCTS_TEXT}"`}
+                  className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500 font-mono text-xs leading-relaxed resize-y placeholder:text-slate-500"
+                />
+                <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                  <span>Hiển thị phía trên danh sách sản phẩm thuộc danh mục đó.</span>
+                  <span className={`font-mono shrink-0 ${categoryProductsDraft.length > 4000 ? 'text-rose-400 font-bold' : ''}`}>
+                    {categoryProductsDraft.length} / 4096
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-800">
+              <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                <Info size={13} className="text-cyan-400 shrink-0" />
+                <span>Để trống ô nào thì bot sẽ tự dùng lại dòng chữ mặc định cho ô đó. Áp dụng ngay sau khi bấm lưu.</span>
+              </p>
+              <button
+                type="button"
+                onClick={handleSaveMenuMessages}
+                disabled={isSavingMenuMessages || !botConfig?.botUsername}
+                className="sm:w-64 py-3 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-cyan-600/30 transition-all shrink-0"
+              >
+                {isSavingMenuMessages ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                <span>Lưu tin nhắn menu</span>
               </button>
             </div>
           </div>

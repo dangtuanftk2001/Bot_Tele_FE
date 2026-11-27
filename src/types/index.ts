@@ -236,6 +236,8 @@ export interface BotConfig {
   contactTelegram?: string;
   contactPhone?: string;
   welcomeMessage?: string;
+  categoryMenuMessage?: string;
+  categoryProductsMessage?: string;
   status: BotStatus;
   isActive: boolean;
   errorMessage?: string;
@@ -270,6 +272,12 @@ export interface BotConfigSaveRequest {
 /** Lời chào /start. Đi endpoint riêng, KHÔNG kèm adminPassword. */
 export interface WelcomeMessageRequest {
   welcomeMessage?: string;
+}
+
+/** Tin nhắn menu danh mục & danh sách sản phẩm thuộc danh mục. KHÔNG kèm adminPassword. */
+export interface MenuMessagesRequest {
+  categoryMenuMessage?: string;
+  categoryProductsMessage?: string;
 }
 
 export interface DisconnectBotRequest {
