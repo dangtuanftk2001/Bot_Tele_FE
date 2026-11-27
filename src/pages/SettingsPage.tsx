@@ -161,7 +161,7 @@ export const SettingsPage = () => {
 
   // ==================== TIN NHẮN MENU DANH MỤC & SẢN PHẨM ====================
   const DEFAULT_CATEGORY_MENU_TEXT =
-    '[e:6075364830854783181] *DTPREMIUM - THẾ GIỚI AI SIÊU TIẾT KIỆM*\n\n' +
+    '[e:6075364830854783181] *DTPREMIUM - THẾ GIỚI AI SIÊU TIẾT KIỆM* {supportTelegram}\n\n' +
     'Chào mừng bạn đến với *DTPREMIUM* — Tận hưởng công nghệ AI đỉnh cao với giá cực hời!\n\n' +
     '[e:5463392464314315076] _Chọn danh mục bên dưới để bắt đầu trải nghiệm ngay!_';
 
@@ -180,7 +180,7 @@ export const SettingsPage = () => {
     '[e:5197288647275071607] *FW: Full Warranty*\n' +
     '• *BẢO HÀNH TRỌN VÒNG ĐỜI GÓI*\n' +
     '• Yên tâm sử dụng đến giây cuối cùng!\n\n' +
-    '[e:6257917132961483195] *Hỗ trợ / Bảo hành:* {supportTelegram}\n\n' +
+    '[e:6257917132961483195] *Support:* {supportTelegram}\n\n' +
     '──────────────────────\n' +
     '[e:5463392464314315076] _Chọn sản phẩm bên dưới để xem giá & mua ngay:_';
 
@@ -952,6 +952,19 @@ export const SettingsPage = () => {
                     className="text-[11px] text-cyan-400 hover:text-cyan-300 transition-colors font-medium"
                   >
                     Chèn mẫu mặc định
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryMenuDraft((prev) => (prev ? `${prev} {supportTelegram}` : '{supportTelegram}'))}
+                    className="group flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-all active:scale-95 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/30"
+                  >
+                    <Plus size={11} className="opacity-70 group-hover:opacity-100 transition-opacity" />
+                    <span className="font-mono font-bold">{'{supportTelegram}'}</span>
+                    <span className="text-[10px] opacity-80 pl-1 border-l border-current/20">
+                      Tele Admin
+                    </span>
                   </button>
                 </div>
                 <textarea
