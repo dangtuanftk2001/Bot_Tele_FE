@@ -35,6 +35,7 @@ import {
   VoucherCreateRequest,
 } from '../api/voucherApi';
 import { useGetProductsQuery } from '../api/productApi';
+import { useGetCategoriesQuery } from '../api/categoryApi';
 import { useGetCustomersQuery } from '../api/customerApi';
 import { Pagination } from '../components/ui/Pagination';
 import { DateTimePicker } from '../components/ui/DateTimePicker';
@@ -55,9 +56,11 @@ export const VouchersPage = () => {
   });
 
   const { data: productPage } = useGetProductsQuery({ size: 100 });
+  const { data: categoryPage } = useGetCategoriesQuery({ size: 100 });
   const { data: customerPage } = useGetCustomersQuery({ size: 100 });
 
   const allProducts = productPage?.content || [];
+  const allCategories = categoryPage?.content || [];
   const allCustomers = customerPage?.content || [];
 
   const [createVoucher, { isLoading: isCreating }] = useCreateVoucherMutation();
@@ -159,41 +162,77 @@ export const VouchersPage = () => {
     setIsModalOpen(true);
   };
 
+  const resolveProductEmojiToken = (productIdStr: string) => {
+    const prod = productIdStr ? allProducts.find((p) => String(p.id) === productIdStr) : undefined;
+    if (!prod) return '';
+    const cat = allCategories.find((c) => c.id === prod.categoryId);
+    const rawIcon = (prod.iconCustomEmojiId || cat?.iconCustomEmojiId || '').trim();
+    if (!rawIcon) return '📦';
+    const shortcodeMatch = rawIcon.match(/^\[e:(\d{10,25})]$/);
+    if (shortcodeMatch) return `[e:${shortcodeMatch[1]}]`;
+    if (/^\d{10,25}$/.test(rawIcon)) return `[e:${rawIcon}]`;
+    return rawIcon;
+  };
+
+  const formatSaleTimeWindow = (startDate?: string, endDate?: string) => {
+    if (!endDate) return '';
+    const end = new Date(endDate);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const endStr = `${pad(end.getHours())}:${pad(end.getMinutes())} ${pad(end.getDate())}/${pad(end.getMonth() + 1)}`;
+    if (startDate) {
+      const start = new Date(startDate);
+      const totalMins = Math.round((end.getTime() - start.getTime()) / 60000);
+      if (totalMins > 0) {
+        let dur: string;
+        if (totalMins >= 24 * 60 && totalMins % (24 * 60) === 0) {
+          dur = `${totalMins / (24 * 60)} ngày`;
+        } else if (totalMins >= 60 && totalMins % 60 === 0) {
+          dur = `${totalMins / 60} giờ`;
+        } else if (totalMins >= 60) {
+          dur = `${Math.floor(totalMins / 60)} giờ ${totalMins % 60} phút`;
+        } else {
+          dur = `${totalMins} phút`;
+        }
+        return `(${dur} • đến ${endStr})`;
+      }
+    }
+    return `(đến ${endStr})`;
+  };
+
+  const buildFlashSaleBroadcastTemplate = (voucher: Voucher, productIdStr: string) => {
+    const linkedProd = productIdStr ? allProducts.find((p) => String(p.id) === productIdStr) : undefined;
+    const prodEmoji = resolveProductEmojiToken(productIdStr);
+    const timeText = formatSaleTimeWindow(voucher.startDate, voucher.endDate);
+    const discountText =
+      voucher.discountType === 'PERCENT'
+        ? `*${voucher.discountValue}%*${voucher.maxDiscountAmount ? ` _(tối đa ${voucher.maxDiscountAmount.toLocaleString()}đ)_` : ''}`
+        : `*${voucher.discountValue.toLocaleString()}đ*`;
+
+    const prodPart = linkedProd
+      ? `${prodEmoji} *${linkedProd.name.replace(/[*_]/g, ' ').trim()}*`
+      : '*Toàn bộ sản phẩm*';
+    const line1 = `[e:5224607267797606837] *Flash Sale* ${prodPart}${timeText ? ` ${timeText}` : ''}`;
+    const line2 = `[e:6089193719309801680] *Ưu đãi* ${discountText}`;
+    const codeLine = voucher.autoApply ? '' : `\n🎫 Mã: \`${voucher.code}\``;
+    const line3 = `[e:6181684276661066306] *Nhấn nút Mua Ngay*`;
+
+    return `${line1}\n${line2}${codeLine}\n\n${line3}`;
+  };
+
   const handleOpenBroadcastModal = (voucher: Voucher) => {
     const linkedId =
       voucher.scope === 'PRODUCTS' && voucher.productIds && voucher.productIds.length > 0
         ? String(voucher.productIds[0])
         : '';
-    const linkedProd = linkedId ? allProducts.find((p) => String(p.id) === linkedId) : undefined;
     const badge =
       voucher.discountType === 'PERCENT'
         ? `-${voucher.discountValue}%`
         : `-${voucher.discountValue.toLocaleString()}đ`;
-    const discountText =
-      voucher.discountType === 'PERCENT'
-        ? `Giảm ${voucher.discountValue}%${voucher.maxDiscountAmount ? ` (tối đa ${voucher.maxDiscountAmount.toLocaleString()}đ)` : ''}`
-        : `Giảm ${voucher.discountValue.toLocaleString()}đ`;
-    const endLabel = voucher.endDate
-      ? `${new Date(voucher.endDate).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ngày ${new Date(voucher.endDate).toLocaleDateString('vi-VN')}`
-      : null;
-
-    const lines = [
-      '🔥 *FLASH SALE GIỚI HẠN THỜI GIAN!*',
-      '',
-      linkedProd ? `📦 Sản phẩm: *${linkedProd.name}*` : null,
-      `🎁 Ưu đãi: *${discountText}*`,
-      endLabel ? `⏳ Hết hạn lúc: *${endLabel}*` : null,
-      voucher.totalQuantity ? `⚡ Giới hạn: *${Math.max(0, voucher.totalQuantity - (voucher.usedCount || 0))} suất*` : null,
-      '',
-      voucher.autoApply
-        ? '👉 Nhấn *Mua ngay* bên dưới — ưu đãi sẽ *tự động giảm giá*, không cần nhập mã!'
-        : `🎫 Mã giảm giá: \`${voucher.code}\`\n👉 Nhấn *Mua ngay* bên dưới và nhập mã để nhận ưu đãi!`,
-    ].filter((x) => x !== null);
 
     setBroadcastTarget(voucher);
     setBroadcastProductId(linkedId);
     setBroadcastButtonText(linkedId ? `Mua ngay (${badge})` : `Xem danh mục ưu đãi (${badge})`);
-    setBroadcastMessage(lines.join('\n'));
+    setBroadcastMessage(buildFlashSaleBroadcastTemplate(voucher, linkedId));
     setBroadcastImageUrl('');
   };
 
@@ -750,10 +789,11 @@ export const VouchersPage = () => {
                               {v.isActive && !isExpired && (
                                 <button
                                   onClick={() => handleOpenBroadcastModal(v)}
-                                  className="p-2 text-orange-400 hover:text-orange-300 hover:bg-orange-500/15 rounded-lg transition-colors"
-                                  title="Phát sóng Flash Sale kèm nút Mua ngay"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-orange-300 bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/35 rounded-lg transition-colors"
+                                  title="Phát sóng Flash Sale kèm nút Mua ngay tới khách hàng"
                                 >
-                                  <Send className="w-4 h-4" />
+                                  <Send className="w-3.5 h-3.5" />
+                                  <span>Phát sóng</span>
                                 </button>
                               )}
                               <button
@@ -1230,7 +1270,18 @@ export const VouchersPage = () => {
                 </label>
                 <select
                   value={broadcastProductId}
-                  onChange={(e) => setBroadcastProductId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setBroadcastProductId(nextId);
+                    if (broadcastTarget) {
+                      const badge =
+                        broadcastTarget.discountType === 'PERCENT'
+                          ? `-${broadcastTarget.discountValue}%`
+                          : `-${broadcastTarget.discountValue.toLocaleString()}đ`;
+                      setBroadcastButtonText(nextId ? `Mua ngay (${badge})` : `Xem danh mục ưu đãi (${badge})`);
+                      setBroadcastMessage(buildFlashSaleBroadcastTemplate(broadcastTarget, nextId));
+                    }
+                  }}
                   className="w-full px-3.5 py-2 text-sm bg-slate-800/80 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                 >
                   <option value="">-- Mở Danh mục sản phẩm (không chọn riêng 1 SP) --</option>
