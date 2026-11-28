@@ -1,6 +1,7 @@
 import { baseApi } from './baseApi';
 import {
   SupplierConfig,
+  CreateSupplierRequest,
   SupplierConfigUpdateRequest,
   SupplierTestConnectionResponse,
   RemoteProductView,
@@ -11,6 +12,69 @@ import {
 
 export const supplierApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getSuppliers: builder.query<SupplierConfig[], void>({
+      query: () => '/admin/suppliers',
+      providesTags: ['Supplier'],
+    }),
+    createSupplier: builder.mutation<SupplierConfig, CreateSupplierRequest>({
+      query: (body) => ({
+        url: '/admin/suppliers',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Supplier'],
+    }),
+    updateSupplier: builder.mutation<SupplierConfig, { id: number; data: SupplierConfigUpdateRequest }>({
+      query: ({ id, data }) => ({
+        url: `/admin/suppliers/${id}`,
+        method: 'PUT',
+        body: data,
+      }),
+      invalidatesTags: ['Supplier', 'Product'],
+    }),
+    deleteSupplier: builder.mutation<{ message: string }, number>({
+      query: (id) => ({
+        url: `/admin/suppliers/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Supplier'],
+    }),
+    testSupplierConnectionById: builder.mutation<
+      SupplierTestConnectionResponse,
+      { id: number; data?: { baseUrl?: string; apiKey?: string; providerType?: string } }
+    >({
+      query: ({ id, data }) => ({
+        url: `/admin/suppliers/${id}/test-connection`,
+        method: 'POST',
+        body: data || {},
+      }),
+      invalidatesTags: ['Supplier'],
+    }),
+    getRemoteProductsBySupplier: builder.query<RemoteProductView[], { id: number; refresh?: boolean }>({
+      query: ({ id, refresh }) =>
+        `/admin/suppliers/${id}/remote-products${refresh ? '?refresh=true' : ''}`,
+      providesTags: ['Supplier', 'Product'],
+    }),
+    importRemoteProductsBySupplier: builder.mutation<
+      ImportRemoteProductsResponse,
+      { id: number; data: ImportRemoteProductsRequest }
+    >({
+      query: ({ id, data }) => ({
+        url: `/admin/suppliers/${id}/import-products`,
+        method: 'POST',
+        body: data,
+      }),
+      invalidatesTags: ['Supplier', 'Product'],
+    }),
+    syncSupplierNowById: builder.mutation<SyncNowResponse, number>({
+      query: (id) => ({
+        url: `/admin/suppliers/${id}/sync-now`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Supplier', 'Product'],
+    }),
+
+    // Legacy single-supplier endpoints (kept for compatibility)
     getDefaultSupplier: builder.query<SupplierConfig, void>({
       query: () => '/admin/suppliers/default',
       providesTags: ['Supplier'],
@@ -25,7 +89,7 @@ export const supplierApi = baseApi.injectEndpoints({
     }),
     testSupplierConnection: builder.mutation<
       SupplierTestConnectionResponse,
-      { baseUrl?: string; apiKey?: string } | void
+      { baseUrl?: string; apiKey?: string; providerType?: string } | void
     >({
       query: (body) => ({
         url: '/admin/suppliers/test-connection',
@@ -57,6 +121,14 @@ export const supplierApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetSuppliersQuery,
+  useCreateSupplierMutation,
+  useUpdateSupplierMutation,
+  useDeleteSupplierMutation,
+  useTestSupplierConnectionByIdMutation,
+  useGetRemoteProductsBySupplierQuery,
+  useImportRemoteProductsBySupplierMutation,
+  useSyncSupplierNowByIdMutation,
   useGetDefaultSupplierQuery,
   useUpdateDefaultSupplierMutation,
   useTestSupplierConnectionMutation,

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useGetProductsQuery, useDeleteProductMutation, useCreateProductMutation, useUpdateProductMutation } from '../api/productApi';
 import { useGetCategoriesQuery, useCreateCategoryMutation } from '../api/categoryApi';
-import { ProductUpsertPayload } from '../types';
+import { useGetSuppliersQuery } from '../api/supplierApi';
+import { ProductUpsertPayload, SupplierConfig } from '../types';
 import { Plus, Edit2, Trash2, Package, X, Search, Eye, Tag, Settings, Box, Image as ImageIcon, FolderTree, RefreshCw, Copy, Check, PlusCircle, MinusCircle, Sparkles, Bot, RotateCcw, HelpCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Pagination } from '../components/ui/Pagination';
@@ -29,6 +30,7 @@ export const ProductsPage = () => {
   const [filterCategoryId, setFilterCategoryId] = useState<string>('');
   const [filterStock, setFilterStock] = useState<string>('');
   const [filterDeliveryMode, setFilterDeliveryMode] = useState<string>('');
+  const [filterSupplierId, setFilterSupplierId] = useState<string>('');
   const [filterActive, setFilterActive] = useState<string>('');
 
   const { data: pageResponse, isLoading } = useGetProductsQuery({
@@ -43,13 +45,14 @@ export const ProductsPage = () => {
     if (filterStock === 'OUT_OF_STOCK' && p.stockCount > 0) return false;
     if (filterStock === 'IN_STOCK' && p.stockCount === 0) return false;
     if (filterDeliveryMode && p.deliveryMode !== filterDeliveryMode) return false;
+    if (filterSupplierId && String(p.supplierId ?? '') !== filterSupplierId) return false;
     if (filterActive === 'ACTIVE' && !p.isActive) return false;
     if (filterActive === 'INACTIVE' && p.isActive) return false;
     return true;
   });
 
   const hasActiveFilters = Boolean(
-    searchTerm || filterCategoryId || filterStock || filterDeliveryMode || filterActive
+    searchTerm || filterCategoryId || filterStock || filterDeliveryMode || filterSupplierId || filterActive
   );
 
   const handleResetFilters = () => {
@@ -57,11 +60,17 @@ export const ProductsPage = () => {
     setFilterCategoryId('');
     setFilterStock('');
     setFilterDeliveryMode('');
+    setFilterSupplierId('');
     setFilterActive('');
     setPage(0);
   };
   const { data: categoriesPage } = useGetCategoriesQuery({ size: 100 });
   const categories = categoriesPage?.content || [];
+  const { data: suppliers = [] } = useGetSuppliersQuery();
+  const supplierById = suppliers.reduce<Record<number, SupplierConfig>>((acc, s) => {
+    acc[s.id] = s;
+    return acc;
+  }, {});
   const [deleteProduct] = useDeleteProductMutation();
   const [createProduct, { isLoading: isCreating }] = useCreateProductMutation();
   const [updateProduct] = useUpdateProductMutation();
@@ -100,7 +109,10 @@ export const ProductsPage = () => {
     accountFormat: string;
     displayType: 'MULTI_LINE' | 'RAW';
     isActive: boolean;
+    supplierId: string;
     externalProductId: string;
+    externalProductKey: string;
+    externalVariantKey: string;
     pricingMode: 'INHERIT_SUPPLIER' | 'FIXED' | 'MARKUP_FIXED' | 'MARKUP_PERCENT';
     markupValue: string;
     minProfit: string;
@@ -119,7 +131,10 @@ export const ProductsPage = () => {
     accountFormat: 'Tài khoản|Mật khẩu',
     displayType: 'MULTI_LINE',
     isActive: true,
+    supplierId: '',
     externalProductId: '',
+    externalProductKey: '',
+    externalVariantKey: '',
     pricingMode: 'INHERIT_SUPPLIER',
     markupValue: '',
     minProfit: '',
@@ -144,7 +159,10 @@ export const ProductsPage = () => {
         accountFormat: product.accountFormat || 'Tài khoản|Mật khẩu',
         displayType: product.displayType || 'MULTI_LINE',
         isActive: product.isActive,
+        supplierId: product.supplierId ? String(product.supplierId) : '',
         externalProductId: product.externalProductId ? String(product.externalProductId) : '',
+        externalProductKey: product.externalProductKey || '',
+        externalVariantKey: product.externalVariantKey || '',
         pricingMode: product.pricingMode || 'INHERIT_SUPPLIER',
         markupValue: product.markupValue != null ? String(product.markupValue) : '',
         minProfit: product.minProfit != null ? String(product.minProfit) : '',
@@ -178,7 +196,10 @@ export const ProductsPage = () => {
         accountFormat: 'Tài khoản|Mật khẩu',
         displayType: 'MULTI_LINE',
         isActive: true,
+        supplierId: suppliers[0] ? String(suppliers[0].id) : '',
         externalProductId: '',
+        externalProductKey: '',
+        externalVariantKey: '',
         pricingMode: 'INHERIT_SUPPLIER',
         markupValue: '',
         minProfit: '',
@@ -258,7 +279,10 @@ export const ProductsPage = () => {
         accountFormat: formatFieldsList.filter(f => f.trim() !== '').join('|') || 'Tài khoản',
         ...(formData.deliveryMode === 'EXTERNAL_API'
           ? {
+              supplierId: formData.supplierId ? Number(formData.supplierId) : null,
               externalProductId: formData.externalProductId ? Number(formData.externalProductId) : null,
+              externalProductKey: formData.externalProductKey.trim() || null,
+              externalVariantKey: formData.externalVariantKey.trim() || null,
               pricingMode: formData.pricingMode,
               markupValue: formData.markupValue !== '' ? Number(formData.markupValue) : null,
               minProfit: formData.minProfit !== '' ? Number(formData.minProfit) : null,
@@ -417,7 +441,9 @@ export const ProductsPage = () => {
             <select
               value={filterDeliveryMode}
               onChange={(e) => {
-                setFilterDeliveryMode(e.target.value);
+                const nextMode = e.target.value;
+                setFilterDeliveryMode(nextMode);
+                if (nextMode !== 'EXTERNAL_API') setFilterSupplierId('');
                 setPage(0);
               }}
               className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
@@ -428,6 +454,26 @@ export const ProductsPage = () => {
               <option value="EXTERNAL_API">🌐 Nguồn API (Dropship)</option>
             </select>
           </div>
+
+          {suppliers.length > 1 && filterDeliveryMode === 'EXTERNAL_API' && (
+            <div className="relative min-w-[140px] flex-1 sm:flex-initial">
+              <select
+                value={filterSupplierId}
+                onChange={(e) => {
+                  setFilterSupplierId(e.target.value);
+                  setPage(0);
+                }}
+                className="w-full bg-slate-800/80 border border-cyan-500/40 rounded-lg px-3 py-2 text-xs text-cyan-200 focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer"
+              >
+                <option value="">🌐 Tất cả nguồn API</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Lọc trạng thái bán */}
           <div className="relative min-w-[130px] flex-1 sm:flex-initial">
@@ -547,9 +593,14 @@ export const ProductsPage = () => {
                           <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold font-mono border ${product.stockCount > 0 ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'}`}>
                             {product.stockCount} nguồn
                           </span>
-                          {product.externalProductId && (
-                            <div className="text-[11px] text-slate-500 font-mono">
-                              Ext ID: #{product.externalProductId}
+                          {(product.externalVariantKey || product.externalProductId || product.externalProductKey) && (
+                            <div
+                              className="text-[11px] text-slate-500 font-mono truncate max-w-[140px]"
+                              title={product.externalVariantKey || product.externalProductKey || `#${product.externalProductId}`}
+                            >
+                              {product.externalVariantKey
+                                ? `Var: ${product.externalVariantKey}`
+                                : `Ext ID: #${product.externalProductId ?? product.externalProductKey}`}
                             </div>
                           )}
                         </div>
@@ -595,9 +646,11 @@ export const ProductsPage = () => {
                     </td>
                     <td className="p-4 text-xs font-medium">
                       {product.deliveryMode === 'EXTERNAL_API' ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/25">
-                          🌐 Nguồn API
-                        </span>
+                        <div className="space-y-1">
+                          <span className="inline-flex items-center gap-1 text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/25">
+                            🌐 {product.supplierId && supplierById[product.supplierId] ? supplierById[product.supplierId].name : 'Nguồn API'}
+                          </span>
+                        </div>
                       ) : product.deliveryMode === 'AUTO' ? (
                         <span className="inline-flex items-center gap-1 text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-md border border-cyan-500/20">
                           ⚡ Tự động (Kho)
@@ -802,6 +855,9 @@ export const ProductsPage = () => {
                           ...prev,
                           deliveryMode: newMode,
                           stockCount: newStock,
+                          supplierId: newMode === 'EXTERNAL_API' && !prev.supplierId && suppliers[0]
+                            ? String(suppliers[0].id)
+                            : prev.supplierId,
                           displayType: newMode === 'EXTERNAL_API' ? 'RAW' : prev.displayType,
                         };
                       });
@@ -868,16 +924,63 @@ export const ProductsPage = () => {
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">External Product ID</label>
-                      <input
-                        type="number"
-                        value={formData.externalProductId}
-                        onChange={(e) => setFormData({ ...formData, externalProductId: e.target.value })}
-                        placeholder="VD: 60"
-                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs font-mono"
-                      />
-                    </div>
+                    {suppliers.length > 0 && (
+                      <div className="col-span-2">
+                        <label className="block text-[11px] text-slate-400 mb-1">Nguồn hàng API</label>
+                        <select
+                          value={formData.supplierId}
+                          onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs"
+                        >
+                          <option value="">-- Chọn nguồn hàng --</option>
+                          {suppliers.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name} ({s.providerType})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    {(() => {
+                      const chosenSupplier = formData.supplierId ? supplierById[Number(formData.supplierId)] : null;
+                      const isRoboticProduct =
+                        chosenSupplier?.providerType?.toUpperCase() === 'ROBOTICVN' || Boolean(formData.externalVariantKey);
+                      return isRoboticProduct ? (
+                        <>
+                          <div>
+                            <label className="block text-[11px] text-slate-400 mb-1">Product ID (Roboticvn)</label>
+                            <input
+                              type="text"
+                              value={formData.externalProductKey}
+                              onChange={(e) => setFormData({ ...formData, externalProductKey: e.target.value })}
+                              placeholder="prod_..."
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs font-mono"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-slate-400 mb-1">Variant ID (Roboticvn)</label>
+                            <input
+                              type="text"
+                              value={formData.externalVariantKey}
+                              onChange={(e) => setFormData({ ...formData, externalVariantKey: e.target.value })}
+                              placeholder="variant_..."
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs font-mono"
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">External Product ID</label>
+                          <input
+                            type="number"
+                            value={formData.externalProductId}
+                            onChange={(e) => setFormData({ ...formData, externalProductId: e.target.value })}
+                            placeholder="VD: 60"
+                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs font-mono"
+                          />
+                        </div>
+                      );
+                    })()}
                     <div>
                       <label className="block text-[11px] text-slate-400 mb-1">Chế độ tính giá</label>
                       <select
@@ -1266,7 +1369,26 @@ export const ProductsPage = () => {
                     <Settings size={18} /> Kho & Giao Hàng
                   </div>
                   <p><span className="text-slate-400">Tồn kho:</span> <span className="text-white font-bold">{viewProductInfo.stockCount}</span></p>
-                  <p><span className="text-slate-400">Kiểu giao:</span> <span className="text-white">{viewProductInfo.deliveryMode === 'AUTO' ? 'Tự động' : 'Thủ công'}</span></p>
+                  <p>
+                    <span className="text-slate-400">Kiểu giao:</span>{' '}
+                    <span className="text-white">
+                      {viewProductInfo.deliveryMode === 'EXTERNAL_API'
+                        ? `Nguồn API (${viewProductInfo.supplierId && supplierById[viewProductInfo.supplierId] ? supplierById[viewProductInfo.supplierId].name : 'Dropship'})`
+                        : viewProductInfo.deliveryMode === 'AUTO'
+                          ? 'Tự động'
+                          : 'Thủ công'}
+                    </span>
+                  </p>
+                  {viewProductInfo.deliveryMode === 'EXTERNAL_API' && (viewProductInfo.externalVariantKey || viewProductInfo.externalProductKey || viewProductInfo.externalProductId) && (
+                    <p>
+                      <span className="text-slate-400">Mã nguồn:</span>{' '}
+                      <span className="text-cyan-300 font-mono text-xs break-all">
+                        {viewProductInfo.externalVariantKey
+                          ? `${viewProductInfo.externalProductKey || ''} / ${viewProductInfo.externalVariantKey}`
+                          : `#${viewProductInfo.externalProductId ?? viewProductInfo.externalProductKey}`}
+                      </span>
+                    </p>
+                  )}
                   <p><span className="text-slate-400">Kiểu trả KH:</span> <span className="text-white">{viewProductInfo.displayType === 'MULTI_LINE' ? 'Chi tiết nhiều dòng' : 'Một dòng thô'}</span></p>
 
                   <div className="pt-2 mt-2 border-t border-slate-700/30">

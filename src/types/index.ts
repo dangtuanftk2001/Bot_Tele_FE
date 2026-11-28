@@ -42,6 +42,8 @@ export interface Product {
   attributes?: Record<string, string>;
   supplierId?: number | null;
   externalProductId?: number | null;
+  externalProductKey?: string | null;
+  externalVariantKey?: string | null;
   pricingMode?: 'INHERIT_SUPPLIER' | 'FIXED' | 'MARKUP_FIXED' | 'MARKUP_PERCENT';
   markupValue?: number | null;
   minProfit?: number | null;
@@ -70,6 +72,8 @@ export interface ProductUpsertPayload {
   attributes?: Record<string, string>;
   supplierId?: number | null;
   externalProductId?: number | null;
+  externalProductKey?: string | null;
+  externalVariantKey?: string | null;
   pricingMode?: 'INHERIT_SUPPLIER' | 'FIXED' | 'MARKUP_FIXED' | 'MARKUP_PERCENT';
   markupValue?: number | null;
   minProfit?: number | null;
@@ -352,6 +356,14 @@ export interface SupplierConfigUpdateRequest {
   buffRoundingStep?: number;
 }
 
+export interface CreateSupplierRequest {
+  name?: string;
+  providerType: 'TUNVNMMO' | 'ROBOTICVN';
+  baseUrl?: string;
+  apiKey?: string;
+  isActive?: boolean;
+}
+
 export interface SupplierTestConnectionResponse {
   success: boolean;
   message: string;
@@ -362,15 +374,22 @@ export interface SupplierTestConnectionResponse {
 }
 
 export interface RemoteProductView {
-  externalProductId: number;
+  itemKey?: string | null;
+  externalProductId?: number | null;
+  externalProductKey?: string | null;
+  externalVariantKey?: string | null;
   name: string;
-  priceVnd: number;
-  priceUsdt?: number;
-  discountThreshold?: number;
-  discountPriceVnd?: number;
+  priceVnd?: number | null;
+  priceUsdt?: number | null;
+  discountThreshold?: number | null;
+  discountPriceVnd?: number | null;
   stock: number;
-  description?: string;
-  suggestedSellPriceVnd: number;
+  description?: string | null;
+  thumbnail?: string | null;
+  deliveryInstructions?: string | null;
+  resellerNotes?: string | null;
+  manualUpgrade?: boolean;
+  suggestedSellPriceVnd?: number | null;
   linkedProductId?: number | null;
   linkedProductName?: string | null;
   linkedSellPriceVnd?: number | null;
@@ -378,7 +397,8 @@ export interface RemoteProductView {
 
 export interface ImportRemoteProductsRequest {
   categoryId?: number | null;
-  externalProductIds: number[];
+  externalProductIds?: number[];
+  externalKeys?: string[];
   pricingMode?: 'INHERIT_SUPPLIER' | 'FIXED' | 'MARKUP_FIXED' | 'MARKUP_PERCENT';
   markupValue?: number | null;
   minProfit?: number | null;
