@@ -8,6 +8,7 @@ import {
   useGetRemoteProductsBySupplierQuery,
   useImportRemoteProductsBySupplierMutation,
   useSyncSupplierNowByIdMutation,
+  useGetQuangTrucCustomersQuery,
 } from '../api/supplierApi';
 import { useGetCategoriesQuery } from '../api/categoryApi';
 import { RemoteProductView } from '../types';
@@ -31,6 +32,7 @@ import {
   AlertTriangle,
   Layers,
   Info,
+  Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -45,10 +47,19 @@ const getRemoteKey = (rp: RemoteProductView): string =>
   rp.externalProductKey ||
   (rp.externalProductId != null ? String(rp.externalProductId) : '');
 
+type ProviderKey = 'ROBOTICVN' | 'QUANGTRUC' | 'TUNVNMMO';
+
 const PROVIDER_PRESETS: Record<
-  'ROBOTICVN' | 'TUNVNMMO',
+  ProviderKey,
   { label: string; badge: string; defaultName: string; defaultUrl: string; desc: string }
 > = {
+  QUANGTRUC: {
+    label: 'QuangTruc ChatGPT Business API',
+    badge: 'QuangTruc',
+    defaultName: 'QuangTruc ChatGPT API',
+    defaultUrl: 'https://api.quangtruc.me',
+    desc: 'Gửi lời mời ChatGPT Business theo email khách (1–20 email/đơn) & hỗ trợ gia hạn 1/3/6 tháng tự động.',
+  },
   ROBOTICVN: {
     label: 'Roboticvn Customer API v2',
     badge: 'Roboticvn',
@@ -78,13 +89,14 @@ export const SuppliersPage = () => {
   const categories = categoriesPage?.content || [];
 
   const [selectedSupplierId, setSelectedSupplierId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<'config' | 'catalog'>('config');
+  const [activeTab, setActiveTab] = useState<'config' | 'catalog' | 'customers'>('config');
+  const [qtCustomerStatus, setQtCustomerStatus] = useState<string>('');
 
   // Create supplier modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [newProviderType, setNewProviderType] = useState<'ROBOTICVN' | 'TUNVNMMO'>('ROBOTICVN');
-  const [newName, setNewName] = useState(PROVIDER_PRESETS.ROBOTICVN.defaultName);
-  const [newBaseUrl, setNewBaseUrl] = useState(PROVIDER_PRESETS.ROBOTICVN.defaultUrl);
+  const [newProviderType, setNewProviderType] = useState<ProviderKey>('QUANGTRUC');
+  const [newName, setNewName] = useState(PROVIDER_PRESETS.QUANGTRUC.defaultName);
+  const [newBaseUrl, setNewBaseUrl] = useState(PROVIDER_PRESETS.QUANGTRUC.defaultUrl);
   const [newApiKey, setNewApiKey] = useState('');
   const [newIsActive, setNewIsActive] = useState(false);
 
@@ -101,7 +113,10 @@ export const SuppliersPage = () => {
     [suppliers, selectedSupplierId]
   );
 
-  const isRoboticvn = supplier?.providerType?.toUpperCase() === 'ROBOTICVN';
+  const providerUpper = supplier?.providerType?.toUpperCase() || 'TUNVNMMO';
+  const isRoboticvn = providerUpper === 'ROBOTICVN';
+  const isQuangTruc = providerUpper === 'QUANGTRUC';
+  const isTunVnMmo = !isRoboticvn && !isQuangTruc;
 
   const [forceCatalogRefresh, setForceCatalogRefresh] = useState(false);
 
@@ -114,6 +129,18 @@ export const SuppliersPage = () => {
     { id: supplier?.id ?? 0, refresh: forceCatalogRefresh },
     {
       skip: activeTab !== 'catalog' || !supplier?.id || !supplier?.apiKeyConfigured,
+    }
+  );
+
+  const {
+    data: qtCustomersData,
+    isFetching: isLoadingQtCustomers,
+    refetch: refetchQtCustomers,
+    error: qtCustomersError,
+  } = useGetQuangTrucCustomersQuery(
+    { id: supplier?.id ?? 0, status: qtCustomerStatus || undefined, page: 1, limit: 100 },
+    {
+      skip: activeTab !== 'customers' || !isQuangTruc || !supplier?.id || !supplier?.apiKeyConfigured,
     }
   );
 
@@ -208,6 +235,9 @@ export const SuppliersPage = () => {
       setCatalogSearch('');
       setForceCatalogRefresh(false);
       setHideManualUpgrade(supplier.providerType?.toUpperCase() === 'ROBOTICVN');
+      if (supplier.providerType?.toUpperCase() !== 'QUANGTRUC') {
+        setActiveTab((prev) => (prev === 'customers' ? 'config' : prev));
+      }
     }
   }, [supplier]);
 
@@ -352,7 +382,7 @@ export const SuppliersPage = () => {
       .replace(/\{description\}/g, 'Tài khoản giao tự động ngay sau khi thanh toán');
   }, [restockBroadcastTemplate]);
 
-  const openAddModal = (preset: 'ROBOTICVN' | 'TUNVNMMO' = 'ROBOTICVN') => {
+  const openAddModal = (preset: ProviderKey = 'QUANGTRUC') => {
     setNewProviderType(preset);
     setNewName(PROVIDER_PRESETS[preset].defaultName);
     setNewBaseUrl(PROVIDER_PRESETS[preset].defaultUrl);
@@ -361,7 +391,7 @@ export const SuppliersPage = () => {
     setIsAddModalOpen(true);
   };
 
-  const handleSelectPreset = (preset: 'ROBOTICVN' | 'TUNVNMMO') => {
+  const handleSelectPreset = (preset: ProviderKey) => {
     setNewProviderType(preset);
     setNewName(PROVIDER_PRESETS[preset].defaultName);
     setNewBaseUrl(PROVIDER_PRESETS[preset].defaultUrl);
@@ -425,7 +455,7 @@ export const SuppliersPage = () => {
           defaultMarkupValue: Number(defaultMarkupValue) || 0,
           defaultMinProfit: Number(defaultMinProfit) || 0,
           roundingStep: Number(roundingStep) || 1000,
-          ...(isRoboticvn
+          ...(!isTunVnMmo
             ? { buffEnabled: false }
             : {
                 buffEnabled,
@@ -458,7 +488,7 @@ export const SuppliersPage = () => {
       }).unwrap();
       if (res.success) {
         const usdNote =
-          isRoboticvn && res.balanceUsdt != null && res.balanceUsdt > 0
+          (isRoboticvn || isQuangTruc) && res.balanceUsdt != null && res.balanceUsdt > 0
             ? ` / $${res.balanceUsdt.toLocaleString()}`
             : '';
         toast.success(`${res.message} — Số dư: ${(res.balanceVnd ?? 0).toLocaleString()}đ${usdNote}`);
@@ -587,7 +617,9 @@ export const SuppliersPage = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {suppliers.map((item) => {
             const selected = item.id === supplier?.id;
-            const itemIsRobotic = item.providerType?.toUpperCase() === 'ROBOTICVN';
+            const itemProv = item.providerType?.toUpperCase();
+            const itemIsRobotic = itemProv === 'ROBOTICVN';
+            const itemIsQuangTruc = itemProv === 'QUANGTRUC';
             return (
               <button
                 key={item.id}
@@ -612,10 +644,12 @@ export const SuppliersPage = () => {
                     className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide shrink-0 border ${
                       itemIsRobotic
                         ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                        : itemIsQuangTruc
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                         : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                     }`}
                   >
-                    {itemIsRobotic ? 'Roboticvn' : 'TunVnMMO'}
+                    {itemIsRobotic ? 'Roboticvn' : itemIsQuangTruc ? 'QuangTruc' : 'TunVnMMO'}
                   </span>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs">
@@ -647,7 +681,7 @@ export const SuppliersPage = () => {
               <div className="text-[11px] text-slate-400 mt-1 truncate">
                 {supplier.lastRemoteUsername
                   ? `TK: ${supplier.lastRemoteUsername}${
-                      isRoboticvn && supplier.lastBalanceUsdt != null && supplier.lastBalanceUsdt > 0
+                      (isRoboticvn || isQuangTruc) && supplier.lastBalanceUsdt != null && supplier.lastBalanceUsdt > 0
                         ? ` • $${supplier.lastBalanceUsdt.toLocaleString()}`
                         : ''
                     }`
@@ -657,7 +691,7 @@ export const SuppliersPage = () => {
 
             <div className="glass p-4 rounded-xl border border-slate-700/60">
               <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-                <span>Trạng thái ({isRoboticvn ? 'Roboticvn v2' : 'TunVnMMO'})</span>
+                <span>Trạng thái ({isRoboticvn ? 'Roboticvn v2' : isQuangTruc ? 'QuangTruc v1' : 'TunVnMMO'})</span>
                 {supplier.isActive ? (
                   <CheckCircle2 size={16} className="text-emerald-400" />
                 ) : (
@@ -696,6 +730,17 @@ export const SuppliersPage = () => {
                   Chỉ sync sản phẩm đã nhập để chống rate-limit; tự poll /delivery nếu trễ.
                 </div>
               </div>
+            ) : isQuangTruc ? (
+              <div className="glass p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/15">
+                <div className="flex items-center justify-between text-xs text-emerald-300 mb-1.5">
+                  <span>Mời Email &amp; Gia hạn</span>
+                  <Users size={16} className="text-emerald-400" />
+                </div>
+                <div className="text-base font-bold text-white">ChatGPT Business 1/3/6T</div>
+                <div className="text-[11px] text-slate-400 mt-1">
+                  Khách nhập email trên Bot → tự gửi mời &amp; gia hạn tự động qua /renew.
+                </div>
+              </div>
             ) : (
               <div className="glass p-4 rounded-xl border border-slate-700/60">
                 <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
@@ -720,7 +765,7 @@ export const SuppliersPage = () => {
           </div>
 
           {/* Tabs */}
-          <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-2">
             <button
               type="button"
               onClick={() => setActiveTab('config')}
@@ -731,7 +776,7 @@ export const SuppliersPage = () => {
               }`}
             >
               <SlidersHorizontal size={16} />
-              <span>{isRoboticvn ? 'Cấu hình kết nối & Giá bán' : 'Cấu hình kết nối, Giá & Buff Token'}</span>
+              <span>{isTunVnMmo ? 'Cấu hình kết nối, Giá & Buff Token' : 'Cấu hình kết nối & Giá bán'}</span>
             </button>
             <button
               type="button"
@@ -745,6 +790,20 @@ export const SuppliersPage = () => {
               <Download size={16} />
               <span>Nhập sản phẩm từ {supplier.name}</span>
             </button>
+            {isQuangTruc && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('customers')}
+                className={`px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all ${
+                  activeTab === 'customers'
+                    ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                <Users size={16} />
+                <span>Tài khoản &amp; Hạn dùng</span>
+              </button>
+            )}
           </div>
 
           {/* TAB 1: CONFIG */}
@@ -762,6 +821,8 @@ export const SuppliersPage = () => {
                       className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
                         isRoboticvn
                           ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                          : isQuangTruc
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                           : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                       }`}
                     >
@@ -811,6 +872,20 @@ export const SuppliersPage = () => {
                   </div>
                 )}
 
+                {isQuangTruc && (
+                  <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl px-4 py-3 text-xs text-emerald-200 flex items-start gap-2.5">
+                    <Info size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-emerald-100">
+                        Lưu ý tích hợp QuangTruc Seller API v1.2.0 (3 req/giây):
+                      </p>
+                      <p className="text-slate-300 leading-relaxed">
+                        Xác thực qua <code className="text-emerald-300 font-mono">X-API-Key: GPT_...</code>. Khi khách mua trên Bot, Bot tự động yêu cầu khách nhập Email (1–20 email/đơn), gửi đơn kèm <code className="text-emerald-300 font-mono">idempotency_key</code> chống mua trùng, tự poll đến khi mời xong hoặc tự hoàn tiền ví cho email lỗi. Hỗ trợ nút <b>Gia hạn 1/3/6 tháng</b> và lệnh <code className="text-emerald-300 font-mono">/renew</code>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">Tên nguồn hàng</label>
@@ -827,13 +902,19 @@ export const SuppliersPage = () => {
                       type="url"
                       value={baseUrl}
                       onChange={(e) => setBaseUrl(e.target.value)}
-                      placeholder={isRoboticvn ? 'https://api.roboticvn.com' : 'https://tunvnmmo.duckdns.org'}
+                      placeholder={
+                        isRoboticvn
+                          ? 'https://api.roboticvn.com'
+                          : isQuangTruc
+                          ? 'https://api.quangtruc.me'
+                          : 'https://tunvnmmo.duckdns.org'
+                      }
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white font-mono"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">
-                      {isRoboticvn ? 'x-api-key (Roboticvn)' : 'X-API-Key'}{' '}
+                      {isRoboticvn ? 'x-api-key (Roboticvn)' : isQuangTruc ? 'X-API-Key (GPT_...)' : 'X-API-Key'}{' '}
                       {supplier.apiKeyConfigured && `(Đã lưu: ${supplier.maskedApiKey})`}
                     </label>
                     <input
@@ -845,6 +926,8 @@ export const SuppliersPage = () => {
                           ? 'Để trống nếu giữ nguyên API Key cũ'
                           : isRoboticvn
                           ? 'Dán API Key từ tài khoản Roboticvn...'
+                          : isQuangTruc
+                          ? 'Dán khóa GPT_... lấy từ bot QuangTruc...'
                           : 'Nhập API Key từ bot nguồn...'
                       }
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white font-mono"
@@ -1088,7 +1171,7 @@ export const SuppliersPage = () => {
               </div>
 
               {/* Cấu hình Buff Token Muse AI (chỉ hiển thị cho TunVnMMO) */}
-              {!isRoboticvn && (
+              {isTunVnMmo && (
                 <div className="glass p-6 rounded-2xl border border-slate-700/60 space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <div>
@@ -1536,13 +1619,133 @@ export const SuppliersPage = () => {
               )}
             </div>
           )}
+
+          {/* TAB 3: QUANGTRUC CUSTOMERS / SEATS & EXPIRY */}
+          {activeTab === 'customers' && isQuangTruc && (
+            <div className="space-y-4">
+              {!supplier.apiKeyConfigured ? (
+                <div className="glass p-8 rounded-2xl border border-amber-500/30 text-center space-y-2">
+                  <p className="text-amber-300 font-semibold">Bạn chưa nhập API Key cho nguồn &ldquo;{supplier.name}&rdquo;.</p>
+                </div>
+              ) : (
+                <>
+                  <div className="glass p-4 rounded-xl border border-slate-700/60 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <select
+                        value={qtCustomerStatus}
+                        onChange={(e) => setQtCustomerStatus(e.target.value)}
+                        className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                      >
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="active">🟢 Đang hoạt động (active)</option>
+                        <option value="expiring">🟡 Sắp hết hạn &lt; 24h (expiring)</option>
+                        <option value="expired">🔴 Đã hết hạn (expired)</option>
+                      </select>
+                      {qtCustomersData?.counts && (
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">
+                            Active: {qtCustomersData.counts.active ?? 0}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono">
+                            Expiring: {qtCustomersData.counts.expiring ?? 0}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 font-mono">
+                            Expired: {qtCustomersData.counts.expired ?? 0}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => refetchQtCustomers()}
+                      disabled={isLoadingQtCustomers}
+                      className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <RefreshCw size={13} className={isLoadingQtCustomers ? 'animate-spin' : ''} />
+                      <span>Tải lại</span>
+                    </button>
+                  </div>
+
+                  {qtCustomersError ? (
+                    <div className="glass p-6 rounded-xl border border-rose-500/40 text-rose-300 text-sm">
+                      Không tải được danh sách tài khoản QuangTruc:{' '}
+                      {(qtCustomersError as any)?.data?.message || 'Lỗi kết nối'}
+                    </div>
+                  ) : (
+                    <div className="glass rounded-xl border border-slate-700/60 overflow-hidden">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="border-b border-slate-700/60 bg-slate-800/40 text-xs uppercase text-slate-400">
+                              <th className="p-3.5">Email</th>
+                              <th className="p-3.5">Mã đơn nguồn</th>
+                              <th className="p-3.5">Trạng thái</th>
+                              <th className="p-3.5">Hạn sử dụng (UTC+7)</th>
+                              <th className="p-3.5 text-right">Gia hạn (/renew)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60 text-sm">
+                            {isLoadingQtCustomers ? (
+                              <tr>
+                                <td colSpan={5} className="p-8 text-center text-slate-400">
+                                  Đang tải danh sách tài khoản từ QuangTruc...
+                                </td>
+                              </tr>
+                            ) : (qtCustomersData?.customers || []).length === 0 ? (
+                              <tr>
+                                <td colSpan={5} className="p-8 text-center text-slate-500">
+                                  Chưa có tài khoản nào trên nguồn QuangTruc.
+                                </td>
+                              </tr>
+                            ) : (
+                              (qtCustomersData?.customers || []).map((c) => (
+                                <tr key={`${c.customer_id ?? ''}-${c.order_id}-${c.email}`} className="hover:bg-slate-800/30">
+                                  <td className="p-3.5 font-mono text-xs text-white font-semibold">{c.email}</td>
+                                  <td className="p-3.5 font-mono text-xs text-cyan-400">#{c.order_id}</td>
+                                  <td className="p-3.5">
+                                    <span
+                                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                        c.status === 'active'
+                                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                          : c.status === 'expiring'
+                                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                          : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                      }`}
+                                    >
+                                      {c.status}
+                                    </span>
+                                  </td>
+                                  <td className="p-3.5 font-mono text-xs text-slate-300">{c.expires_at || '—'}</td>
+                                  <td className="p-3.5 text-right">
+                                    {c.renewable ? (
+                                      <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                        Có thể gia hạn
+                                      </span>
+                                    ) : (
+                                      <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-700/50 text-slate-400 border border-slate-700">
+                                        Không gia hạn
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
 
       {/* Modal Thêm nguồn hàng mới */}
       {isAddModalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in">
-          <div className="glass w-full max-w-lg p-6 rounded-2xl border border-slate-700 shadow-2xl space-y-5">
+          <div className="glass w-full max-w-2xl p-6 rounded-2xl border border-slate-700 shadow-2xl space-y-5">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <Plus className="text-emerald-400" size={20} />
@@ -1562,8 +1765,8 @@ export const SuppliersPage = () => {
                 <label className="block text-xs font-semibold text-slate-400 uppercase mb-2">
                   Chọn loại nền tảng nguồn hàng
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {(['ROBOTICVN', 'TUNVNMMO'] as const).map((type) => {
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {(['QUANGTRUC', 'ROBOTICVN', 'TUNVNMMO'] as const).map((type) => {
                     const preset = PROVIDER_PRESETS[type];
                     const active = newProviderType === type;
                     return (
@@ -1621,6 +1824,8 @@ export const SuppliersPage = () => {
                   placeholder={
                     newProviderType === 'ROBOTICVN'
                       ? 'Dán x-api-key từ trang tài khoản Roboticvn...'
+                      : newProviderType === 'QUANGTRUC'
+                      ? 'Dán X-API-Key (GPT_...) từ bot QuangTruc...'
                       : 'Dán X-API-Key từ TunVnMMO...'
                   }
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white font-mono"

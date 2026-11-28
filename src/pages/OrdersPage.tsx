@@ -254,10 +254,14 @@ export const OrdersPage = () => {
     const itemsText = orderDetail.items?.map((i) => `• *${i.productName}* (x${i.quantity})`).join('\n') || '';
 
     let accountsBlock = '';
-    if (orderDetail.deliveryMode === 'AUTO') {
+    if (orderDetail.deliveryMode === 'AUTO' || orderDetail.deliveryMode === 'EXTERNAL_API') {
       const accs = orderDetail.items?.flatMap((i) => i.deliveredAccounts || []) || [];
       if (accs.length > 0) {
         accountsBlock = accs.map((a, idx) => `👉 Acc #${idx + 1}: ${a.join(' | ')}`).join('\n');
+      } else if (orderDetail.inviteEmails) {
+        accountsBlock = orderDetail.orderType === 'QUANGTRUC_RENEW'
+          ? `🔄 Gia hạn +${orderDetail.renewMonths ?? 1} tháng cho email: ${orderDetail.inviteEmails}`
+          : `📧 Đã gửi lời mời tới email:\n${orderDetail.inviteEmails}`;
       }
     }
 
@@ -426,6 +430,16 @@ ${payload}
                         {order.orderType === 'BUFF_TOKEN' && (
                           <span className="px-1.5 py-0.5 text-[10px] font-sans font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
                             ⚡ Buff
+                          </span>
+                        )}
+                        {order.orderType === 'QUANGTRUC_RENEW' && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-sans font-bold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            🔄 +{order.renewMonths ?? 1}T
+                          </span>
+                        )}
+                        {order.orderType !== 'QUANGTRUC_RENEW' && order.inviteEmails && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-sans font-bold rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                            📧 Invite
                           </span>
                         )}
                         <button
@@ -757,6 +771,8 @@ ${payload}
                           }`}>
                             {orderDetail.orderType === 'BUFF_TOKEN'
                               ? '⚡ Buff Token Muse AI'
+                              : orderDetail.orderType === 'QUANGTRUC_RENEW'
+                              ? `🔄 Gia hạn ChatGPT (+${orderDetail.renewMonths ?? 1} tháng)`
                               : orderDetail.deliveryMode === 'EXTERNAL_API'
                               ? '🌐 Nguồn API (Dropship)'
                               : orderDetail.deliveryMode === 'AUTO'
@@ -794,6 +810,38 @@ ${payload}
                       {orderDetail.buffOrdersText && (
                         <pre className="bg-slate-950/80 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 whitespace-pre-wrap">
                           {orderDetail.buffOrdersText}
+                        </pre>
+                      )}
+                    </div>
+                  )}
+
+                  {(orderDetail.orderType === 'QUANGTRUC_RENEW' || orderDetail.inviteEmails) && (
+                    <div className="bg-emerald-950/25 border border-emerald-500/30 rounded-xl p-4 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs font-bold text-emerald-300">
+                        <span>
+                          {orderDetail.orderType === 'QUANGTRUC_RENEW'
+                            ? `🔄 Gia hạn ChatGPT Business (+${orderDetail.renewMonths ?? 1} tháng)`
+                            : '📧 Danh sách Email nhận lời mời (QuangTruc)'}
+                        </span>
+                        {orderDetail.inviteEmails && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyText(orderDetail.inviteEmails!, 'MODAL_INVITE_EMAILS', 'Đã chép danh sách email')}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/30 text-[11px] font-medium"
+                          >
+                            {copiedKey === 'MODAL_INVITE_EMAILS' ? <Check size={12} /> : <Copy size={12} />}
+                            <span>Sao chép email</span>
+                          </button>
+                        )}
+                      </div>
+                      {orderDetail.renewTargetOrderRef && (
+                        <div className="text-xs text-slate-300">
+                          Mã đơn gốc cần gia hạn: <span className="font-mono text-cyan-300">{orderDetail.renewTargetOrderRef}</span>
+                        </div>
+                      )}
+                      {orderDetail.inviteEmails && (
+                        <pre className="bg-slate-950/80 border border-slate-800 rounded-lg p-3 text-xs font-mono text-emerald-200 whitespace-pre-wrap">
+                          {orderDetail.inviteEmails}
                         </pre>
                       )}
                     </div>

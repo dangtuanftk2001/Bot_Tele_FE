@@ -133,9 +133,12 @@ export interface OrderDetail {
   totalAmount: number;
   status: 'PENDING' | 'PAID' | 'DELIVERY_PENDING' | 'SUPPLIER_PENDING' | 'SUPPLIER_REVIEW_REQUIRED' | 'PAID_MANUAL_PENDING' | 'PAID_REVIEW_REQUIRED' | 'DELIVERY_FAILED' | 'DELIVERY_REVIEW_REQUIRED' | 'COMPLETED' | 'CANCELLED' | 'CANCELLED_UNDERPAID' | 'REFUNDED' | 'EXPIRED';
   deliveryMode: 'AUTO' | 'MANUAL' | 'EXTERNAL_API';
-  orderType?: 'STANDARD' | 'BUFF_TOKEN';
+  orderType?: 'STANDARD' | 'BUFF_TOKEN' | 'QUANGTRUC_RENEW';
   buffOrdersText?: string;
   buffTotalBillions?: number;
+  inviteEmails?: string | null;
+  renewTargetOrderRef?: string | null;
+  renewMonths?: number | null;
   expectedSupplierCost?: number;
   supplierCostTotal?: number;
   externalOrderRef?: string;
@@ -170,9 +173,12 @@ export interface OrderTable {
   totalAmount: number;
   status: 'PENDING' | 'PAID' | 'DELIVERY_PENDING' | 'SUPPLIER_PENDING' | 'SUPPLIER_REVIEW_REQUIRED' | 'PAID_MANUAL_PENDING' | 'PAID_REVIEW_REQUIRED' | 'DELIVERY_FAILED' | 'DELIVERY_REVIEW_REQUIRED' | 'COMPLETED' | 'CANCELLED' | 'CANCELLED_UNDERPAID' | 'REFUNDED' | 'EXPIRED';
   deliveryMode: 'AUTO' | 'MANUAL' | 'EXTERNAL_API';
-  orderType?: 'STANDARD' | 'BUFF_TOKEN';
+  orderType?: 'STANDARD' | 'BUFF_TOKEN' | 'QUANGTRUC_RENEW';
   buffOrdersText?: string;
   buffTotalBillions?: number;
+  inviteEmails?: string | null;
+  renewTargetOrderRef?: string | null;
+  renewMonths?: number | null;
   expectedSupplierCost?: number;
   supplierCostTotal?: number;
   externalOrderRef?: string;
@@ -358,10 +364,37 @@ export interface SupplierConfigUpdateRequest {
 
 export interface CreateSupplierRequest {
   name?: string;
-  providerType: 'TUNVNMMO' | 'ROBOTICVN';
+  providerType: 'TUNVNMMO' | 'ROBOTICVN' | 'QUANGTRUC';
   baseUrl?: string;
   apiKey?: string;
   isActive?: boolean;
+}
+
+export interface QuangTrucCustomerSeat {
+  customer_id?: number;
+  email: string;
+  order_id: string;
+  status: 'active' | 'expiring' | 'expired' | string;
+  expires_at?: string | null;
+  started_at?: string | null;
+  remaining_seconds?: number | null;
+  renewable?: boolean;
+}
+
+export interface QuangTrucCustomersResponse {
+  success: boolean;
+  page?: number;
+  limit?: number;
+  total?: number;
+  total_pages?: number;
+  counts?: {
+    active?: number;
+    expiring?: number;
+    expired?: number;
+  };
+  partial?: boolean;
+  customers?: QuangTrucCustomerSeat[];
+  error?: string;
 }
 
 export interface SupplierTestConnectionResponse {

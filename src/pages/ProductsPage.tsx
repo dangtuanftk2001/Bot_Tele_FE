@@ -943,8 +943,10 @@ export const ProductsPage = () => {
                     )}
                     {(() => {
                       const chosenSupplier = formData.supplierId ? supplierById[Number(formData.supplierId)] : null;
+                      const providerUpper = chosenSupplier?.providerType?.toUpperCase();
                       const isRoboticProduct =
-                        chosenSupplier?.providerType?.toUpperCase() === 'ROBOTICVN' || Boolean(formData.externalVariantKey);
+                        providerUpper === 'ROBOTICVN' || Boolean(formData.externalVariantKey);
+                      const isQuangTrucProduct = providerUpper === 'QUANGTRUC';
                       return isRoboticProduct ? (
                         <>
                           <div>
@@ -968,6 +970,17 @@ export const ProductsPage = () => {
                             />
                           </div>
                         </>
+                      ) : isQuangTrucProduct ? (
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Service ID (QuangTruc)</label>
+                          <input
+                            type="text"
+                            value={formData.externalProductKey}
+                            onChange={(e) => setFormData({ ...formData, externalProductKey: e.target.value })}
+                            placeholder="VD: chatgpt_slot"
+                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs font-mono"
+                          />
+                        </div>
                       ) : (
                         <div>
                           <label className="block text-[11px] text-slate-400 mb-1">External Product ID</label>

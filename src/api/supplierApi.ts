@@ -8,6 +8,7 @@ import {
   ImportRemoteProductsRequest,
   ImportRemoteProductsResponse,
   SyncNowResponse,
+  QuangTrucCustomersResponse,
 } from '../types';
 
 export const supplierApi = baseApi.injectEndpoints({
@@ -73,6 +74,19 @@ export const supplierApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Supplier', 'Product'],
     }),
+    getQuangTrucCustomers: builder.query<
+      QuangTrucCustomersResponse,
+      { id: number; status?: string; page?: number; limit?: number }
+    >({
+      query: ({ id, status, page = 1, limit = 100 }) => {
+        const params = new URLSearchParams();
+        if (status) params.set('status', status);
+        params.set('page', String(page));
+        params.set('limit', String(limit));
+        return `/admin/suppliers/${id}/customers?${params.toString()}`;
+      },
+      providesTags: ['Supplier'],
+    }),
 
     // Legacy single-supplier endpoints (kept for compatibility)
     getDefaultSupplier: builder.query<SupplierConfig, void>({
@@ -129,6 +143,7 @@ export const {
   useGetRemoteProductsBySupplierQuery,
   useImportRemoteProductsBySupplierMutation,
   useSyncSupplierNowByIdMutation,
+  useGetQuangTrucCustomersQuery,
   useGetDefaultSupplierQuery,
   useUpdateDefaultSupplierMutation,
   useTestSupplierConnectionMutation,
