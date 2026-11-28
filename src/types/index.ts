@@ -51,6 +51,7 @@ export interface Product {
   supplierDiscountThreshold?: number | null;
   supplierDiscountPrice?: number | null;
   lastStockSyncedAt?: string | null;
+  durationDays?: number | null;
 }
 
 /** Request shape is intentionally separate because the form preserves price as
@@ -77,6 +78,7 @@ export interface ProductUpsertPayload {
   pricingMode?: 'INHERIT_SUPPLIER' | 'FIXED' | 'MARKUP_FIXED' | 'MARKUP_PERCENT';
   markupValue?: number | null;
   minProfit?: number | null;
+  durationDays?: number | null;
 }
 
 export interface Account {
@@ -247,6 +249,10 @@ export interface BotConfig {
   mode: BotMode;
   webhookUrl?: string;
   adminChatId?: number;
+  orderActionGroupChatId?: number | null;
+  supplierStockGroupChatId?: number | null;
+  walletGroupChatId?: number | null;
+  renewalGroupChatId?: number | null;
   contactTelegram?: string;
   contactPhone?: string;
   welcomeMessage?: string;
@@ -296,6 +302,25 @@ export interface MenuMessagesRequest {
 
 export interface DisconnectBotRequest {
   adminPassword: string;
+}
+
+export interface NotificationGroupsRequest {
+  orderActionGroupChatId?: number | null;
+  supplierStockGroupChatId?: number | null;
+  walletGroupChatId?: number | null;
+  renewalGroupChatId?: number | null;
+}
+
+export interface TestNotificationGroupRequest {
+  chatId: number;
+  groupName?: string;
+}
+
+export interface RenewalScanSummary {
+  checkedSeats: number;
+  checkedOrders: number;
+  alertsSent: number;
+  message: string;
 }
 
 export interface SupplierConfig {

@@ -11,6 +11,9 @@ import {
   useUpdateWelcomeMessageMutation,
   useTestWelcomeMessageMutation,
   useUpdateMenuMessagesMutation,
+  useUpdateNotificationGroupsMutation,
+  useTestNotificationGroupMutation,
+  useScanRenewalsNowMutation,
   useDisconnectBotMutation,
 } from '../api/botConfigApi';
 import { CurrencyInput } from '../components/ui/CurrencyInput';
@@ -46,7 +49,11 @@ import {
   RotateCcw,
   HelpCircle,
   Plus,
-  Sparkles
+  Sparkles,
+  Bell,
+  Package,
+  Wallet,
+  RefreshCw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PaymentConfigSaveRequest, BotMode, BotConfigSaveRequest } from '../types';
@@ -189,6 +196,33 @@ export const SettingsPage = () => {
   const categoryProductsRef = useRef<HTMLTextAreaElement>(null);
   const [updateMenuMessages, { isLoading: isSavingMenuMessages }] = useUpdateMenuMessagesMutation();
 
+  // ==================== 4 GROUP THÔNG BÁO TELEGRAM ====================
+  const [notifGroups, setNotifGroups] = useState({
+    orderActionGroupChatId: '',
+    supplierStockGroupChatId: '',
+    walletGroupChatId: '',
+    renewalGroupChatId: '',
+  });
+  const [testingGroupKey, setTestingGroupKey] = useState<string | null>(null);
+  const [updateNotificationGroups, { isLoading: isSavingNotifGroups }] = useUpdateNotificationGroupsMutation();
+  const [testNotificationGroup] = useTestNotificationGroupMutation();
+  const [scanRenewalsNow, { isLoading: isScanningRenewals }] = useScanRenewalsNowMutation();
+
+  const sanitizeTelegramChatId = (raw: string) => {
+    const trimmed = raw.trim();
+    const negative = trimmed.startsWith('-');
+    const digits = trimmed.replace(/\D/g, '');
+    return negative ? `-${digits}` : digits;
+  };
+
+  const parseTelegramChatId = (raw: string): number | null => {
+    const clean = raw.trim();
+    if (!clean) return null;
+    if (clean === '-') return NaN;
+    const num = Number(clean);
+    return Number.isSafeInteger(num) ? num : NaN;
+  };
+
   useEffect(() => {
     if (botConfig) {
       setBotFormData({
@@ -199,6 +233,12 @@ export const SettingsPage = () => {
         adminChatId: botConfig.adminChatId ? String(botConfig.adminChatId) : '',
         contactTelegram: botConfig.contactTelegram || '',
         contactPhone: botConfig.contactPhone || '',
+      });
+      setNotifGroups({
+        orderActionGroupChatId: botConfig.orderActionGroupChatId != null ? String(botConfig.orderActionGroupChatId) : '',
+        supplierStockGroupChatId: botConfig.supplierStockGroupChatId != null ? String(botConfig.supplierStockGroupChatId) : '',
+        walletGroupChatId: botConfig.walletGroupChatId != null ? String(botConfig.walletGroupChatId) : '',
+        renewalGroupChatId: botConfig.renewalGroupChatId != null ? String(botConfig.renewalGroupChatId) : '',
       });
       setWelcomeDraft(botConfig.welcomeMessage || '');
       setCategoryMenuDraft(botConfig.categoryMenuMessage || '');
@@ -295,6 +335,56 @@ export const SettingsPage = () => {
     }
   };
 
+  const handleSaveNotificationGroups = async () => {
+    const orderAction = parseTelegramChatId(notifGroups.orderActionGroupChatId);
+    const supplierStock = parseTelegramChatId(notifGroups.supplierStockGroupChatId);
+    const wallet = parseTelegramChatId(notifGroups.walletGroupChatId);
+    const renewal = parseTelegramChatId(notifGroups.renewalGroupChatId);
+
+    if ([orderAction, supplierStock, wallet, renewal].some((v) => typeof v === 'number' && Number.isNaN(v))) {
+      toast.error('Chat ID Group không hợp lệ (VD: -1001234567890). Vui lòng kiểm tra lại!');
+      return;
+    }
+
+    try {
+      await updateNotificationGroups({
+        orderActionGroupChatId: orderAction,
+        supplierStockGroupChatId: supplierStock,
+        walletGroupChatId: wallet,
+        renewalGroupChatId: renewal,
+      }).unwrap();
+      toast.success('Đã lưu cấu hình 4 Group thông báo Telegram!');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.error || 'Lưu cấu hình Group thông báo thất bại');
+    }
+  };
+
+  const handleTestNotificationGroup = async (key: string, rawChatId: string, groupLabel: string) => {
+    const parsed = parseTelegramChatId(rawChatId);
+    if (parsed === null || Number.isNaN(parsed)) {
+      toast.error(`Vui lòng nhập Chat ID hợp lệ cho "${groupLabel}" trước khi gửi thử`);
+      return;
+    }
+    setTestingGroupKey(key);
+    try {
+      await testNotificationGroup({ chatId: parsed, groupName: groupLabel }).unwrap();
+      toast.success(`Đã gửi tin nhắn kiểm tra tới "${groupLabel}"!`);
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.error || 'Gửi thử thất bại — kiểm tra Bot đã vào Group và có quyền gửi tin chưa');
+    } finally {
+      setTestingGroupKey(null);
+    }
+  };
+
+  const handleScanRenewalsNow = async () => {
+    try {
+      const summary = await scanRenewalsNow().unwrap();
+      toast.success(summary?.message || 'Đã hoàn tất quét đơn sắp hết hạn!');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.error || 'Quét đơn gia hạn thất bại');
+    }
+  };
+
   const handleConfirmBotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!botAdminPassword.trim()) {
@@ -307,12 +397,17 @@ export const SettingsPage = () => {
         await disconnectBot({ adminPassword: botAdminPassword.trim() }).unwrap();
         toast.success('Đã ngắt kết nối Telegram Bot an toàn!');
       } else {
+        const parsedAdminChatId = parseTelegramChatId(botFormData.adminChatId);
+        if (typeof parsedAdminChatId === 'number' && Number.isNaN(parsedAdminChatId)) {
+          toast.error('Admin Telegram ID không hợp lệ (chỉ nhập số hoặc ID group -100...)');
+          return;
+        }
         const payload: BotConfigSaveRequest = {
           mode: botFormData.mode,
           webhookUrl: botFormData.mode === 'WEBHOOK' ? (botFormData.webhookUrl?.trim() || undefined) : undefined,
           webhookSecretToken: botFormData.mode === 'WEBHOOK' ? (botFormData.webhookSecretToken?.trim() || undefined) : undefined,
           clearWebhookSecret: false,
-          adminChatId: botFormData.adminChatId ? Number(botFormData.adminChatId) : undefined,
+          adminChatId: parsedAdminChatId ?? undefined,
           contactTelegram: botFormData.contactTelegram?.trim() || undefined,
           contactPhone: botFormData.contactPhone?.trim() || undefined,
           adminPassword: botAdminPassword.trim(),
@@ -861,14 +956,14 @@ export const SettingsPage = () => {
                   </div>
                   <input
                     type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
+                    inputMode="text"
+                    pattern="-?[0-9]*"
                     value={botFormData.adminChatId}
-                    onChange={(e) => setBotFormData({ ...botFormData, adminChatId: e.target.value.replace(/\D/g, '') })}
-                    placeholder="VD: 123456789"
+                    onChange={(e) => setBotFormData({ ...botFormData, adminChatId: sanitizeTelegramChatId(e.target.value) })}
+                    placeholder="VD: 123456789 hoặc -100..."
                     className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-xs placeholder:text-slate-500"
                   />
-                  <p className="text-[10px] text-slate-400 mt-1">Dùng nhận thông báo đơn hàng & mã OTP</p>
+                  <p className="text-[10px] text-slate-400 mt-1">Chat ID Admin mặc định (hỗ trợ cả ID cá nhân hoặc Group -100...)</p>
 
                   {/* Khung hướng dẫn lấy ID */}
                   <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1.5 mt-2">
@@ -927,6 +1022,334 @@ export const SettingsPage = () => {
               </div>
             </form>
           </div>
+
+          {/* ===== GROUP THÔNG BÁO TELEGRAM — KHÔNG CẦN MẬT KHẨU ADMIN ===== */}
+          <div className="glass p-6 rounded-2xl border border-slate-800 shadow-xl lg:col-span-3 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center">
+                  <Bell size={22} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">Cấu Hình Group Thông Báo & Lệnh Tra Cứu Telegram</h3>
+                  <p className="text-xs text-slate-400">
+                    Tách gọn 3 Group vận hành chính (Đơn cần xử lý, Hàng mới nguồn API, Tiền & Doanh thu) + hỗ trợ hỏi Bot trực tiếp
+                  </p>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 self-start sm:self-auto">
+                Lưu nhanh không cần mật khẩu Admin
+              </span>
+            </div>
+
+            {/* Hướng dẫn thiết lập nhanh & nói chuyện với Bot */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-blue-500/25 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-blue-300 font-bold">
+                  <Info size={14} />
+                  <span>Cách lấy Group Chat ID (-100...) trong 10 giây:</span>
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-slate-300 text-[11px] leading-relaxed pl-0.5">
+                  <li>
+                    Tạo Group Telegram và thêm Bot{' '}
+                    <strong className="text-cyan-300 font-mono">@{botConfig?.botUsername || 'ten_bot_cua_ban'}</strong>{' '}
+                    vào Group.
+                  </li>
+                  <li>
+                    Gõ lệnh <code className="bg-slate-800 px-1.5 py-0.5 rounded text-amber-300 font-mono font-bold">/chatid</code>{' '}
+                    → Copy ID dạng <code className="text-cyan-300 font-mono">-100xxxxxxxxxx</code> dán xuống dưới.
+                  </li>
+                  <li>
+                    Bấm <strong>Gửi thử</strong> để kiểm tra kết nối rồi bấm <strong>Lưu Cấu Hình Group</strong>.
+                  </li>
+                </ol>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-emerald-500/25 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-emerald-300 font-bold">
+                  <MessageSquare size={14} />
+                  <span>Hỏi đáp & xem báo cáo trực tiếp trong Group:</span>
+                </div>
+                <ul className="space-y-1 text-slate-300 text-[11px] leading-relaxed">
+                  <li>
+                    • <strong>Lệnh nhanh:</strong>{' '}
+                    <code className="bg-slate-800 px-1 py-0.5 rounded text-emerald-300 font-mono">/dt</code> (doanh thu),{' '}
+                    <code className="bg-slate-800 px-1 py-0.5 rounded text-emerald-300 font-mono">/sp</code> (từng SP),{' '}
+                    <code className="bg-slate-800 px-1 py-0.5 rounded text-emerald-300 font-mono">/vi</code>,{' '}
+                    <code className="bg-slate-800 px-1 py-0.5 rounded text-rose-300 font-mono">/donloi</code>,{' '}
+                    <code className="bg-slate-800 px-1 py-0.5 rounded text-cyan-300 font-mono">/nguon</code>,{' '}
+                    <code className="bg-slate-800 px-1 py-0.5 rounded text-amber-300 font-mono">/lenh</code>.
+                  </li>
+                  <li>
+                    • <strong>Nói tiếng Việt tự nhiên</strong> (<em>&ldquo;doanh thu hôm nay&rdquo;</em>, <em>&ldquo;doanh thu chatgpt 7 ngày&rdquo;</em>): chỉ cần{' '}
+                    <strong className="text-white">cấp quyền Admin cho Bot</strong> trong Group (hoặc Reply tin Bot).
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            {/* Lưới 3 Group chính */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Group 1: Đơn hàng cần xử lý */}
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-rose-500/30 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center shrink-0">
+                    <AlertTriangle size={16} />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-white">1. Group Đơn Hàng Cần Xử Lý</h4>
+                    <p className="text-[11px] text-slate-400">
+                      Đơn giao thủ công vừa thanh toán + Đơn bị lỗi giao/nguồn API + Chuyển khoản cần đối soát.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="text"
+                    pattern="-?[0-9]*"
+                    value={notifGroups.orderActionGroupChatId}
+                    onChange={(e) =>
+                      setNotifGroups((prev) => ({
+                        ...prev,
+                        orderActionGroupChatId: sanitizeTelegramChatId(e.target.value),
+                      }))
+                    }
+                    placeholder="VD: -1001234567890 (trống = dùng Admin ID)"
+                    className="flex-1 bg-slate-950/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono text-xs placeholder:text-slate-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleTestNotificationGroup(
+                        'orderAction',
+                        notifGroups.orderActionGroupChatId,
+                        'Group 1 — Đơn hàng cần xử lý'
+                      )
+                    }
+                    disabled={
+                      testingGroupKey === 'orderAction' ||
+                      !notifGroups.orderActionGroupChatId.trim() ||
+                      botConfig?.status !== 'RUNNING'
+                    }
+                    className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold border border-slate-700 flex items-center gap-1.5 shrink-0 transition-colors"
+                  >
+                    {testingGroupKey === 'orderAction' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                    <span>Gửi thử</span>
+                  </button>
+                </div>
+                <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-1.5">
+                  <span>Lệnh nhanh:</span>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-rose-300 font-mono">/donloi</code>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-rose-300 font-mono">/don ORD_...</code>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-amber-300 font-mono">/lenh</code>
+                </div>
+              </div>
+
+              {/* Group 2: Sản phẩm có hàng mới ở nguồn API */}
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-cyan-500/30 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0">
+                    <Package size={16} />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-white">2. Group Nguồn API Có Hàng Mới</h4>
+                    <p className="text-[11px] text-slate-400">
+                      Tất cả sản phẩm mới / về thêm hàng từ TunVnMMO, Roboticvn, QuangTruc (gồm cả SP chưa bán).
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="text"
+                    pattern="-?[0-9]*"
+                    value={notifGroups.supplierStockGroupChatId}
+                    onChange={(e) =>
+                      setNotifGroups((prev) => ({
+                        ...prev,
+                        supplierStockGroupChatId: sanitizeTelegramChatId(e.target.value),
+                      }))
+                    }
+                    placeholder="VD: -1001234567890 (để trống để tắt)"
+                    className="flex-1 bg-slate-950/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500 font-mono text-xs placeholder:text-slate-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleTestNotificationGroup(
+                        'supplierStock',
+                        notifGroups.supplierStockGroupChatId,
+                        'Group 2 — Nguồn API có hàng mới'
+                      )
+                    }
+                    disabled={
+                      testingGroupKey === 'supplierStock' ||
+                      !notifGroups.supplierStockGroupChatId.trim() ||
+                      botConfig?.status !== 'RUNNING'
+                    }
+                    className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold border border-slate-700 flex items-center gap-1.5 shrink-0 transition-colors"
+                  >
+                    {testingGroupKey === 'supplierStock' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                    <span>Gửi thử</span>
+                  </button>
+                </div>
+                <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-1.5">
+                  <span>Lệnh nhanh:</span>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-cyan-300 font-mono">/nguon</code>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-cyan-300 font-mono">/quetkho</code>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-cyan-300 font-mono">/hangmoi chatgpt</code>
+                </div>
+              </div>
+
+              {/* Group 3: Biến động tiền / Ví & Báo cáo doanh thu */}
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-emerald-500/30 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                    <Wallet size={16} />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-white">3. Group Tiền, Ví & Báo Cáo Doanh Thu</h4>
+                    <p className="text-[11px] text-slate-400">
+                      Nạp/trừ/hoàn ví + Chuyển khoản thanh toán đơn + Tự động tổng kết doanh thu 23:55 hằng ngày.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="text"
+                    pattern="-?[0-9]*"
+                    value={notifGroups.walletGroupChatId}
+                    onChange={(e) =>
+                      setNotifGroups((prev) => ({
+                        ...prev,
+                        walletGroupChatId: sanitizeTelegramChatId(e.target.value),
+                      }))
+                    }
+                    placeholder="VD: -1001234567890 (để trống để tắt)"
+                    className="flex-1 bg-slate-950/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-xs placeholder:text-slate-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleTestNotificationGroup(
+                        'wallet',
+                        notifGroups.walletGroupChatId,
+                        'Group 3 — Tiền & Doanh thu'
+                      )
+                    }
+                    disabled={
+                      testingGroupKey === 'wallet' ||
+                      !notifGroups.walletGroupChatId.trim() ||
+                      botConfig?.status !== 'RUNNING'
+                    }
+                    className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold border border-slate-700 flex items-center gap-1.5 shrink-0 transition-colors"
+                  >
+                    {testingGroupKey === 'wallet' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                    <span>Gửi thử</span>
+                  </button>
+                </div>
+                <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-1.5">
+                  <span>Lệnh nhanh:</span>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-emerald-300 font-mono">/dt</code>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-emerald-300 font-mono">/dt homqua</code>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-emerald-300 font-mono">/sp</code>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-emerald-300 font-mono">/sp chatgpt</code>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-emerald-300 font-mono">/vi</code>
+                  <code className="bg-slate-950 px-1.5 py-0.5 rounded text-amber-300 font-mono">/lenh</code>
+                </div>
+              </div>
+
+              {/* Group 4 (Tùy chọn): Đơn hàng cần gia hạn */}
+              <div className="p-4 rounded-xl bg-slate-900/55 border border-slate-700/70 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-violet-500/15 text-violet-300 border border-violet-500/25 flex items-center justify-center shrink-0">
+                      <RefreshCw size={16} />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-200">4. Group Đơn Cần Gia Hạn</h4>
+                      <p className="text-[11px] text-slate-400">
+                        Nhắc mốc ≤ 3 ngày, ≤ 24h & hết hạn cho gói có thời hạn. Để trống nếu chưa cần dùng.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700 shrink-0">
+                    Tùy chọn
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    inputMode="text"
+                    pattern="-?[0-9]*"
+                    value={notifGroups.renewalGroupChatId}
+                    onChange={(e) =>
+                      setNotifGroups((prev) => ({
+                        ...prev,
+                        renewalGroupChatId: sanitizeTelegramChatId(e.target.value),
+                      }))
+                    }
+                    placeholder="Để trống để tắt (mở rộng sau)"
+                    className="flex-1 min-w-[180px] bg-slate-950/90 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-violet-500 font-mono text-xs placeholder:text-slate-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleTestNotificationGroup(
+                        'renewal',
+                        notifGroups.renewalGroupChatId,
+                        'Group 4 — Đơn cần gia hạn'
+                      )
+                    }
+                    disabled={
+                      testingGroupKey === 'renewal' ||
+                      !notifGroups.renewalGroupChatId.trim() ||
+                      botConfig?.status !== 'RUNNING'
+                    }
+                    className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold border border-slate-700 flex items-center gap-1.5 shrink-0 transition-colors"
+                  >
+                    {testingGroupKey === 'renewal' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                    <span>Gửi thử</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleScanRenewalsNow}
+                    disabled={
+                      isScanningRenewals ||
+                      !botConfig?.renewalGroupChatId ||
+                      botConfig?.status !== 'RUNNING'
+                    }
+                    title="Quét ngay toàn bộ ghế ChatGPT & đơn có thời hạn sắp hết hạn và gửi về Group 4"
+                    className="px-3 py-2 rounded-lg bg-violet-600/20 hover:bg-violet-600/35 disabled:opacity-40 disabled:cursor-not-allowed text-violet-200 text-xs font-semibold border border-violet-500/40 flex items-center gap-1.5 shrink-0 transition-colors"
+                  >
+                    {isScanningRenewals ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+                    <span>Quét ngay</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-800">
+              <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-emerald-400 shrink-0" />
+                <span>
+                  Mã OTP quên mật khẩu luôn gửi riêng về Telegram cá nhân trong Hồ sơ Admin, không bao giờ gửi vào Group.
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={handleSaveNotificationGroups}
+                disabled={isSavingNotifGroups || !botConfig?.botUsername}
+                className="sm:w-64 py-3 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-amber-600/25 transition-all shrink-0"
+              >
+                {isSavingNotifGroups ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                <span>Lưu Cấu Hình Group</span>
+              </button>
+            </div>
+          </div>
+
           {/* ===== Lời chào /start — ĐẶT NGOÀI <form> ở trên, nếu không sẽ bật modal mật khẩu ===== */}
           <div className="glass p-6 rounded-2xl border border-slate-800 shadow-xl lg:col-span-3 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">

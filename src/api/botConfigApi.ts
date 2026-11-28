@@ -1,5 +1,16 @@
 import { baseApi } from './baseApi';
-import { BotConfig, ConnectBotRequest, BotConfigSaveRequest, DisconnectBotRequest, SetupStatus, WelcomeMessageRequest, MenuMessagesRequest } from '../types';
+import {
+  BotConfig,
+  ConnectBotRequest,
+  BotConfigSaveRequest,
+  DisconnectBotRequest,
+  SetupStatus,
+  WelcomeMessageRequest,
+  MenuMessagesRequest,
+  NotificationGroupsRequest,
+  TestNotificationGroupRequest,
+  RenewalScanSummary,
+} from '../types';
 
 export const botConfigApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -46,6 +57,27 @@ export const botConfigApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['BotConfig'],
     }),
+    updateNotificationGroups: builder.mutation<BotConfig, NotificationGroupsRequest>({
+      query: (body) => ({
+        url: '/admin/bot-config/notification-groups',
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['BotConfig'],
+    }),
+    testNotificationGroup: builder.mutation<void, TestNotificationGroupRequest>({
+      query: (body) => ({
+        url: '/admin/bot-config/notification-groups/test',
+        method: 'POST',
+        body,
+      }),
+    }),
+    scanRenewalsNow: builder.mutation<RenewalScanSummary, void>({
+      query: () => ({
+        url: '/admin/bot-config/notification-groups/scan-renewals',
+        method: 'POST',
+      }),
+    }),
     disconnectBot: builder.mutation<void, DisconnectBotRequest>({
       query: (body) => ({
         url: '/admin/bot-config/disconnect',
@@ -69,6 +101,9 @@ export const {
   useUpdateWelcomeMessageMutation,
   useTestWelcomeMessageMutation,
   useUpdateMenuMessagesMutation,
+  useUpdateNotificationGroupsMutation,
+  useTestNotificationGroupMutation,
+  useScanRenewalsNowMutation,
   useDisconnectBotMutation,
   useGetSetupStatusQuery,
 } = botConfigApi;

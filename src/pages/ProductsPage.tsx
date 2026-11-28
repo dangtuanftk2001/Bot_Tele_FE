@@ -117,6 +117,7 @@ export const ProductsPage = () => {
     markupValue: string;
     minProfit: string;
     supplierCostPrice: number | null;
+    durationDays: string;
   }>({
     name: '',
     slug: '',
@@ -139,6 +140,7 @@ export const ProductsPage = () => {
     markupValue: '',
     minProfit: '',
     supplierCostPrice: null,
+    durationDays: '',
   });
 
   const handleOpenModal = (product?: any) => {
@@ -167,6 +169,7 @@ export const ProductsPage = () => {
         markupValue: product.markupValue != null ? String(product.markupValue) : '',
         minProfit: product.minProfit != null ? String(product.minProfit) : '',
         supplierCostPrice: product.supplierCostPrice ?? null,
+        durationDays: product.durationDays != null ? String(product.durationDays) : '',
       });
 
       setInitialStockCount(String(product.stockCount ?? 0));
@@ -204,6 +207,7 @@ export const ProductsPage = () => {
         markupValue: '',
         minProfit: '',
         supplierCostPrice: null,
+        durationDays: '',
       });
       setInitialStockCount('0');
       setInitialDeliveryMode('AUTO');
@@ -232,6 +236,16 @@ export const ProductsPage = () => {
       (!Number.isInteger(numericStock) || numericStock < 0)) {
       toast.error('Tồn kho thủ công phải là số nguyên từ 0 trở lên!');
       return;
+    }
+
+    let parsedDurationDays: number | null = null;
+    if (formData.durationDays.trim() !== '') {
+      const d = Number(formData.durationDays.trim());
+      if (!Number.isInteger(d) || d <= 0 || d > 3650) {
+        toast.error('Thời hạn gói (ngày) phải là số nguyên từ 1 đến 3650 ngày!');
+        return;
+      }
+      parsedDurationDays = d;
     }
 
     if (formData.imageUrl.trim()) {
@@ -277,6 +291,7 @@ export const ProductsPage = () => {
         stockCount: (formData.deliveryMode === 'MANUAL' && shouldSendStock) ? numericStock : undefined,
         attributes: attributesRecord,
         accountFormat: formatFieldsList.filter(f => f.trim() !== '').join('|') || 'Tài khoản',
+        durationDays: parsedDurationDays,
         ...(formData.deliveryMode === 'EXTERNAL_API'
           ? {
               supplierId: formData.supplierId ? Number(formData.supplierId) : null,
@@ -1079,6 +1094,59 @@ export const ProductsPage = () => {
                   </div>
                 </div>
               )}
+
+              {/* Thời hạn gói dùng cho Group 4 nhắc gia hạn */}
+              <div className="bg-slate-900/60 border border-slate-700/60 rounded-xl p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                    Thời hạn gói — ngày (Tùy chọn)
+                  </label>
+                  <span className="text-[10px] text-violet-300 bg-violet-500/15 border border-violet-500/30 px-2 py-0.5 rounded-full font-semibold">
+                    Group 4 nhắc gia hạn
+                  </span>
+                </div>
+                <input
+                  type="number"
+                  min={1}
+                  max={3650}
+                  step={1}
+                  placeholder="Để trống tự nhận diện từ tên SP (1M, W30, 3 tháng, 1 năm...)"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3.5 py-2 text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  value={formData.durationDays}
+                  onChange={(e) => setFormData({ ...formData, durationDays: e.target.value })}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: '7 ngày', val: '7' },
+                    { label: '1 tháng (30d)', val: '30' },
+                    { label: '3 tháng (90d)', val: '90' },
+                    { label: '6 tháng (180d)', val: '180' },
+                    { label: '1 năm (365d)', val: '365' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.val}
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, durationDays: preset.val }))}
+                      className={`px-2 py-0.5 rounded-md text-[11px] border transition-colors ${
+                        formData.durationDays === preset.val
+                          ? 'bg-violet-600/30 text-violet-200 border-violet-500/60 font-semibold'
+                          : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:border-violet-500/40'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                  {formData.durationDays && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, durationDays: '' }))}
+                      className="px-2 py-0.5 rounded-md text-[11px] bg-slate-800 text-slate-400 hover:text-rose-300 border border-slate-700"
+                    >
+                      Xóa
+                    </button>
+                  )}
+                </div>
+              </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Link Ảnh Sản Phẩm (Tùy chọn)</label>
