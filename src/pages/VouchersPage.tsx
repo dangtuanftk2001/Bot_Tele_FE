@@ -203,20 +203,53 @@ export const VouchersPage = () => {
     const linkedProd = productIdStr ? allProducts.find((p) => String(p.id) === productIdStr) : undefined;
     const prodEmoji = resolveProductEmojiToken(productIdStr);
     const timeText = formatSaleTimeWindow(voucher.startDate, voucher.endDate);
-    const discountText =
+    const headlineBadge =
       voucher.discountType === 'PERCENT'
-        ? `*${voucher.discountValue}%*${voucher.maxDiscountAmount ? ` _(tối đa ${voucher.maxDiscountAmount.toLocaleString()}đ)_` : ''}`
-        : `*${voucher.discountValue.toLocaleString()}đ*`;
+        ? `-${voucher.discountValue}%`
+        : `-${voucher.discountValue.toLocaleString()}đ`;
 
+    const line1 = `[e:5456140674028019486] *Flash Sale ${headlineBadge}*`;
     const prodPart = linkedProd
       ? `${prodEmoji} *${linkedProd.name.replace(/[*_]/g, ' ').trim()}*`
-      : '*Toàn bộ sản phẩm*';
-    const line1 = `[e:5224607267797606837] *Flash Sale* ${prodPart}${timeText ? ` ${timeText}` : ''}`;
-    const line2 = `[e:6089193719309801680] *Ưu đãi* ${discountText}`;
-    const codeLine = voucher.autoApply ? '' : `\n🎫 Mã: \`${voucher.code}\``;
-    const line3 = `[e:6181684276661066306] *Nhấn nút Mua Ngay*`;
+      : '🛍️ *Toàn bộ sản phẩm*';
+    const line2 = `${prodPart}${timeText ? ` ${timeText}` : ''}`;
 
-    return `${line1}\n${line2}${codeLine}\n\n${line3}`;
+    let promoLines: string;
+    if (linkedProd && linkedProd.price > 0) {
+      let discountAmt =
+        voucher.discountType === 'PERCENT'
+          ? Math.floor((linkedProd.price * voucher.discountValue) / 100)
+          : Math.floor(voucher.discountValue);
+      if (
+        voucher.discountType === 'PERCENT' &&
+        voucher.maxDiscountAmount &&
+        voucher.maxDiscountAmount > 0 &&
+        discountAmt > voucher.maxDiscountAmount
+      ) {
+        discountAmt = Math.floor(voucher.maxDiscountAmount);
+      }
+      if (discountAmt > linkedProd.price) {
+        discountAmt = linkedProd.price;
+      }
+      const finalPrice = Math.max(0, linkedProd.price - discountAmt);
+      const savedStr = `${discountAmt.toLocaleString()}đ`;
+      const origStr = `${linkedProd.price.toLocaleString()}đ`;
+      const finalStr = `${finalPrice.toLocaleString()}đ`;
+      promoLines =
+        `[e:6089193719309801680] *Ưu đãi:* Giảm *${savedStr}* • Giá gốc: ~~${origStr}~~\n` +
+        `[e:5197434882321567830] *Giá ưu đãi (1sp):* *${finalStr}* _(tiết kiệm ${savedStr})_`;
+    } else {
+      const discountSummary =
+        voucher.discountType === 'PERCENT'
+          ? `Giảm *${voucher.discountValue}%*${voucher.maxDiscountAmount ? ` _(tối đa ${voucher.maxDiscountAmount.toLocaleString()}đ)_` : ''}`
+          : `Giảm *${voucher.discountValue.toLocaleString()}đ*`;
+      promoLines = `[e:6089193719309801680] *Ưu đãi:* ${discountSummary}`;
+    }
+
+    const codeLine = voucher.autoApply ? '' : `\n🎫 Mã: \`${voucher.code}\``;
+    const ctaLine = `[e:6181684276661066306] *Nhấn nút Mua Ngay*`;
+
+    return `${line1}\n${line2}\n${promoLines}${codeLine}\n\n${ctaLine}`;
   };
 
   const handleOpenBroadcastModal = (voucher: Voucher) => {
@@ -1314,7 +1347,7 @@ export const VouchersPage = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Nội dung thông báo (hỗ trợ *in đậm*, _nghiêng_, [e:ID])
+                  Nội dung thông báo (hỗ trợ *đậm*, _nghiêng_, ~~gạch ngang~~, [e:ID])
                 </label>
                 <textarea
                   rows={7}
