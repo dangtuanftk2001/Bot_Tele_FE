@@ -208,6 +208,22 @@ export const SettingsPage = () => {
 
   const handleBotSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (botFormData.mode === 'WEBHOOK') {
+      const trimmedUrl = botFormData.webhookUrl.trim();
+      if (!trimmedUrl) {
+        toast.error('Vui lòng nhập Webhook URL (https://.../api/v1/telegram/webhook)');
+        return;
+      }
+      if (!trimmedUrl.toLowerCase().startsWith('https://')) {
+        toast.error('Webhook URL bắt buộc phải dùng giao thức HTTPS (https://...)');
+        return;
+      }
+      const secret = botFormData.webhookSecretToken.trim();
+      if (secret && !/^[A-Za-z0-9_-]{1,256}$/.test(secret)) {
+        toast.error('Secret Token chỉ được chứa chữ cái, số, dấu gạch ngang (-) và gạch dưới (_)');
+        return;
+      }
+    }
     setBotActionType('SAVE');
     setBotAdminPassword('');
     setIsBotPasswordModalOpen(true);
@@ -294,8 +310,8 @@ export const SettingsPage = () => {
         const payload: BotConfigSaveRequest = {
           mode: botFormData.mode,
           webhookUrl: botFormData.mode === 'WEBHOOK' ? (botFormData.webhookUrl?.trim() || undefined) : undefined,
-          webhookSecretToken: botFormData.webhookSecretToken?.trim() || undefined,
-          clearWebhookSecret: botFormData.clearWebhookSecret,
+          webhookSecretToken: botFormData.mode === 'WEBHOOK' ? (botFormData.webhookSecretToken?.trim() || undefined) : undefined,
+          clearWebhookSecret: false,
           adminChatId: botFormData.adminChatId ? Number(botFormData.adminChatId) : undefined,
           contactTelegram: botFormData.contactTelegram?.trim() || undefined,
           contactPhone: botFormData.contactPhone?.trim() || undefined,
@@ -371,6 +387,36 @@ export const SettingsPage = () => {
           : `${window.location.origin}/api/webhook/sepay`)
       : 'http://localhost:8080/api/webhook/sepay'
   );
+
+  const suggestedTelegramWebhookUrl = (() => {
+    if (webhookInfo?.sepayWebhookUrl) {
+      const base = webhookInfo.sepayWebhookUrl.replace(/\/api\/webhook\/sepay\/?$/i, '').replace(/\/+$/, '');
+      if (base.toLowerCase().startsWith('https://')) {
+        return `${base}/api/v1/telegram/webhook`;
+      }
+    }
+    const apiBase = import.meta.env.VITE_API_BASE_URL;
+    if (apiBase) {
+      const base = apiBase.replace(/\/api\/v1\/?$/i, '').replace(/\/+$/, '');
+      if (base.toLowerCase().startsWith('https://')) {
+        return `${base}/api/v1/telegram/webhook`;
+      }
+    }
+    return '';
+  })();
+
+  const [isCopiedTgWebhook, setIsCopiedTgWebhook] = useState(false);
+
+  const handleSelectBotMode = (nextMode: BotMode) => {
+    setBotFormData((prev) => ({
+      ...prev,
+      mode: nextMode,
+      webhookUrl:
+        nextMode === 'WEBHOOK' && !prev.webhookUrl.trim() && suggestedTelegramWebhookUrl
+          ? suggestedTelegramWebhookUrl
+          : prev.webhookUrl,
+    }));
+  };
 
   const handleCopyWebhook = () => {
     navigator.clipboard.writeText(sepayWebhookUrl);
@@ -613,6 +659,29 @@ export const SettingsPage = () => {
                         )}
                       </span>
                     </div>
+                    {botConfig.mode === 'WEBHOOK' && botConfig.webhookUrl && (
+                      <div className="pt-2 border-t border-slate-800/80 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-400 font-medium">Webhook URL:</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(botConfig.webhookUrl || '');
+                              setIsCopiedTgWebhook(true);
+                              toast.success('Đã sao chép Telegram Webhook URL!');
+                              setTimeout(() => setIsCopiedTgWebhook(false), 2000);
+                            }}
+                            className="text-[11px] text-blue-400 hover:text-blue-300 flex items-center gap-1"
+                          >
+                            {isCopiedTgWebhook ? <Check size={11} /> : <Copy size={11} />}
+                            <span>{isCopiedTgWebhook ? 'Đã chép' : 'Sao chép'}</span>
+                          </button>
+                        </div>
+                        <p className="font-mono text-[11px] text-cyan-300 bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-800 break-all">
+                          {botConfig.webhookUrl}
+                        </p>
+                      </div>
+                    )}
                     {botConfig.errorMessage && (
                       <div className="p-2.5 bg-rose-950/40 border border-rose-800/50 rounded-lg text-rose-300 text-[11px] leading-relaxed">
                         ⚠️ <strong>Lỗi:</strong> {botConfig.errorMessage}
@@ -659,6 +728,119 @@ export const SettingsPage = () => {
             </div>
 
             <form onSubmit={handleBotSubmit} className="space-y-4">
+              {/* Phương thức kết nối Telegram: Long Polling / Webhook (HTTPS) */}
+              <div className="space-y-3 pb-4 border-b border-slate-800/80">
+                <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                  <Globe size={14} className="text-blue-400" />
+                  Phương thức kết nối Telegram
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectBotMode('WEBHOOK')}
+                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                      botFormData.mode === 'WEBHOOK'
+                        ? 'bg-blue-600/15 border-blue-500/70 ring-1 ring-blue-500/40'
+                        : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                        <Globe size={15} className="text-blue-400" />
+                        Webhook (HTTPS)
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        Khuyên dùng Prod
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                      Telegram đẩy tin tức thì về server HTTPS. Nhẹ RAM/CPU và không bị lỗi 409 khi Render deploy bản mới.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelectBotMode('LONG_POLLING')}
+                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                      botFormData.mode === 'LONG_POLLING'
+                        ? 'bg-amber-500/15 border-amber-500/70 ring-1 ring-amber-500/40'
+                        : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                        <Radio size={15} className="text-amber-400" />
+                        Long Polling
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                        Local / Dev
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                      Server tự liên tục kéo tin từ Telegram. Không cần HTTPS công khai, phù hợp chạy thử trên máy cá nhân.
+                    </p>
+                  </button>
+                </div>
+
+                {botFormData.mode === 'WEBHOOK' && (
+                  <div className="p-4 rounded-xl bg-slate-950/80 border border-blue-500/30 space-y-3 animate-in fade-in duration-200">
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <label className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                          <Globe size={13} className="text-cyan-400" />
+                          Telegram Webhook URL (HTTPS) *
+                        </label>
+                        {suggestedTelegramWebhookUrl && botFormData.webhookUrl.trim() !== suggestedTelegramWebhookUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBotFormData((prev) => ({ ...prev, webhookUrl: suggestedTelegramWebhookUrl }))
+                            }
+                            className="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold hover:underline"
+                          >
+                            Điền tự động URL Backend
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="url"
+                        value={botFormData.webhookUrl}
+                        onChange={(e) => setBotFormData({ ...botFormData, webhookUrl: e.target.value })}
+                        placeholder="https://ten-backend.onrender.com/api/v1/telegram/webhook"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-xs placeholder:text-slate-500"
+                      />
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        Phải dùng địa chỉ HTTPS của <strong className="text-slate-200">Backend</strong> kết thúc bằng{' '}
+                        <code className="text-cyan-300 bg-slate-900 px-1 py-0.5 rounded">/api/v1/telegram/webhook</code>.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-slate-300 mb-1 flex items-center gap-1.5">
+                        <ShieldCheck size={13} className="text-emerald-400" />
+                        Webhook Secret Token (Tùy chọn)
+                      </label>
+                      <input
+                        type="text"
+                        value={botFormData.webhookSecretToken}
+                        onChange={(e) => setBotFormData({ ...botFormData, webhookSecretToken: e.target.value })}
+                        placeholder="Để trống để hệ thống tự sinh & mã hóa mã bảo mật ngẫu nhiên (khuyên dùng)"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-xs placeholder:text-slate-500"
+                      />
+                    </div>
+
+                    <div className="flex items-start gap-2 text-[11px] text-blue-200/90 bg-blue-500/10 border border-blue-500/20 rounded-lg p-2.5">
+                      <Info size={14} className="text-blue-400 shrink-0 mt-0.5" />
+                      <span>
+                        Khi bấm <strong>Lưu Cấu Hình Telegram Bot</strong>, hệ thống sẽ tự tắt Long Polling cũ, tự gọi{' '}
+                        <code className="font-mono text-blue-300">setWebhook</code> lên Telegram và <strong>giữ nguyên</strong> toàn bộ lời chào, menu & Admin ID hiện tại.
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Metadata Contacts */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                 <div>
