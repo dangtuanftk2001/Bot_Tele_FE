@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSendBroadcastMutation } from '../api/broadcastApi';
+import { useGetProductsQuery } from '../api/productApi';
 
 export const BroadcastPage = () => {
   const [message, setMessage] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [productId, setProductId] = useState<string>('');
+  const [buttonText, setButtonText] = useState('');
   const [sendBroadcast, { isLoading }] = useSendBroadcastMutation();
+  const { data: productPage } = useGetProductsQuery({ size: 100 });
+  const products = (productPage?.content || []).filter((p) => p.isActive);
 
   const maxChars = imageUrl.trim() ? 1024 : 4096;
   const isOverLimit = message.length > maxChars;
@@ -35,10 +40,17 @@ export const BroadcastPage = () => {
 
     if (window.confirm('CẢNH BÁO: Hành động này sẽ gửi tin nhắn đến TOÀN BỘ khách hàng. Bạn có chắc chắn muốn gửi không?')) {
       try {
-        const response = await sendBroadcast({ message, imageUrl }).unwrap();
+        const response = await sendBroadcast({
+          message,
+          imageUrl: imageUrl.trim() || undefined,
+          productId: productId ? Number(productId) : undefined,
+          buttonText: productId && buttonText.trim() ? buttonText.trim() : undefined,
+        }).unwrap();
         toast.success(response.message || 'Đã bắt đầu phát sóng thông báo!');
         setMessage('');
         setImageUrl('');
+        setProductId('');
+        setButtonText('');
       } catch (err: any) {
         toast.error(err.data?.message || 'Có lỗi xảy ra khi phát sóng');
       }
@@ -101,6 +113,53 @@ export const BroadcastPage = () => {
             <p className="text-xs text-slate-400 mt-2">
               Nếu nhập Link Ảnh, khách hàng sẽ nhận được 1 ảnh kèm theo nội dung mô tả bên dưới (Caption tối đa 1024 ký tự).
             </p>
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-700/70 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-medium text-emerald-300">
+                🛒 Đính kèm nút "Mua ngay" (Tùy chọn — Flash Sale)
+              </label>
+              {productId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductId('');
+                    setButtonText('');
+                  }}
+                  className="text-xs text-slate-400 hover:text-white"
+                >
+                  Bỏ nút
+                </button>
+              )}
+            </div>
+            <select
+              value={productId}
+              onChange={(e) => setProductId(e.target.value)}
+              className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="">-- Không đính kèm nút Mua ngay --</option>
+              {products.map((p) => (
+                <option key={p.id} value={String(p.id)}>
+                  {p.name} ({p.price.toLocaleString()}đ)
+                </option>
+              ))}
+            </select>
+            {productId && (
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Chữ hiển thị trên nút (tùy chọn)</label>
+                <input
+                  type="text"
+                  value={buttonText}
+                  onChange={(e) => setButtonText(e.target.value)}
+                  placeholder="VD: Mua ngay (-20% Flash Sale)"
+                  className="w-full bg-slate-800/80 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Khách bấm nút này sẽ vào thẳng bước chọn số lượng sản phẩm và tự động áp dụng Flash Sale (nếu đang bật).
+                </p>
+              </div>
+            )}
           </div>
 
           <button
@@ -172,6 +231,11 @@ export const BroadcastPage = () => {
               ) : (
                 <div className="text-slate-500 text-sm text-center py-10 italic">
                   Chưa có nội dung để xem trước
+                </div>
+              )}
+              {productId && (
+                <div className="bg-emerald-600/90 text-white text-xs font-semibold text-center py-2 px-4 rounded-xl max-w-[90%] shadow">
+                  🛒 {buttonText.trim() || 'Mua ngay'}
                 </div>
               )}
             </div>

@@ -3,6 +3,8 @@ import { baseApi } from './baseApi';
 export interface BroadcastRequest {
   message: string;
   imageUrl?: string;
+  productId?: number;
+  buttonText?: string;
 }
 
 export interface BroadcastResponse {

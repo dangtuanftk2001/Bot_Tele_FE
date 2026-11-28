@@ -17,6 +17,9 @@ import {
   Filter,
   Trash2,
   RotateCcw,
+  Flame,
+  Clock,
+  Send,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -27,6 +30,7 @@ import {
   useDeleteVoucherMutation,
   useRestoreVoucherMutation,
   useHardDeleteVoucherMutation,
+  useBroadcastVoucherMutation,
   Voucher,
   VoucherCreateRequest,
 } from '../api/voucherApi';
@@ -62,13 +66,26 @@ export const VouchersPage = () => {
   const [deleteVoucher] = useDeleteVoucherMutation();
   const [restoreVoucher] = useRestoreVoucherMutation();
   const [hardDeleteVoucher] = useHardDeleteVoucherMutation();
+  const [broadcastVoucher, { isLoading: isBroadcasting }] = useBroadcastVoucherMutation();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVoucher, setEditingVoucher] = useState<Voucher | null>(null);
 
+  // Flash Sale Broadcast modal state
+  const [broadcastTarget, setBroadcastTarget] = useState<Voucher | null>(null);
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+  const [broadcastImageUrl, setBroadcastImageUrl] = useState('');
+  const [broadcastProductId, setBroadcastProductId] = useState<string>('');
+  const [broadcastButtonText, setBroadcastButtonText] = useState('');
+
   // Search inside modal
   const [productSearch, setProductSearch] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
+
+  const formatLocalDateTimeInput = (d: Date) => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
 
   // Form State
   const [formData, setFormData] = useState<{
@@ -84,6 +101,7 @@ export const VouchersPage = () => {
     maxUsagePerCustomer: number | '';
     startDate: string;
     endDate: string;
+    autoApply: boolean;
     productIds: number[];
     customerIds: number[];
   }>({
@@ -99,9 +117,116 @@ export const VouchersPage = () => {
     maxUsagePerCustomer: 1,
     startDate: '',
     endDate: '',
+    autoApply: false,
     productIds: [],
     customerIds: [],
   });
+
+  const applyQuickDuration = (hours: number) => {
+    const start = new Date();
+    const end = new Date(start.getTime() + hours * 60 * 60 * 1000);
+    setFormData((prev) => ({
+      ...prev,
+      startDate: formatLocalDateTimeInput(start),
+      endDate: formatLocalDateTimeInput(end),
+    }));
+  };
+
+  const handleOpenFlashSaleQuickModal = () => {
+    setProductSearch('');
+    setCustomerSearch('');
+    setEditingVoucher(null);
+    const start = new Date();
+    const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    const suffix = String(start.getHours()).padStart(2, '0') + String(start.getMinutes()).padStart(2, '0');
+    setFormData({
+      code: `FLASH20_${suffix}`,
+      description: 'Flash Sale giới hạn 2 giờ - Tự động áp dụng',
+      discountType: 'PERCENT',
+      discountValue: 20,
+      maxDiscountAmount: 50000,
+      minOrderAmount: '',
+      scope: 'PRODUCTS',
+      target: 'PUBLIC',
+      totalQuantity: '',
+      maxUsagePerCustomer: 1,
+      startDate: formatLocalDateTimeInput(start),
+      endDate: formatLocalDateTimeInput(end),
+      autoApply: true,
+      productIds: [],
+      customerIds: [],
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleOpenBroadcastModal = (voucher: Voucher) => {
+    const linkedId =
+      voucher.scope === 'PRODUCTS' && voucher.productIds && voucher.productIds.length > 0
+        ? String(voucher.productIds[0])
+        : '';
+    const linkedProd = linkedId ? allProducts.find((p) => String(p.id) === linkedId) : undefined;
+    const badge =
+      voucher.discountType === 'PERCENT'
+        ? `-${voucher.discountValue}%`
+        : `-${voucher.discountValue.toLocaleString()}đ`;
+    const discountText =
+      voucher.discountType === 'PERCENT'
+        ? `Giảm ${voucher.discountValue}%${voucher.maxDiscountAmount ? ` (tối đa ${voucher.maxDiscountAmount.toLocaleString()}đ)` : ''}`
+        : `Giảm ${voucher.discountValue.toLocaleString()}đ`;
+    const endLabel = voucher.endDate
+      ? `${new Date(voucher.endDate).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ngày ${new Date(voucher.endDate).toLocaleDateString('vi-VN')}`
+      : null;
+
+    const lines = [
+      '🔥 *FLASH SALE GIỚI HẠN THỜI GIAN!*',
+      '',
+      linkedProd ? `📦 Sản phẩm: *${linkedProd.name}*` : null,
+      `🎁 Ưu đãi: *${discountText}*`,
+      endLabel ? `⏳ Hết hạn lúc: *${endLabel}*` : null,
+      voucher.totalQuantity ? `⚡ Giới hạn: *${Math.max(0, voucher.totalQuantity - (voucher.usedCount || 0))} suất*` : null,
+      '',
+      voucher.autoApply
+        ? '👉 Nhấn *Mua ngay* bên dưới — ưu đãi sẽ *tự động giảm giá*, không cần nhập mã!'
+        : `🎫 Mã giảm giá: \`${voucher.code}\`\n👉 Nhấn *Mua ngay* bên dưới và nhập mã để nhận ưu đãi!`,
+    ].filter((x) => x !== null);
+
+    setBroadcastTarget(voucher);
+    setBroadcastProductId(linkedId);
+    setBroadcastButtonText(linkedId ? `Mua ngay (${badge})` : `Xem danh mục ưu đãi (${badge})`);
+    setBroadcastMessage(lines.join('\n'));
+    setBroadcastImageUrl('');
+  };
+
+  const handleSendVoucherBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!broadcastTarget) return;
+    if (broadcastImageUrl.trim() && !/^https?:\/\//i.test(broadcastImageUrl.trim())) {
+      toast.error('Link hình ảnh phải bắt đầu bằng http:// hoặc https://');
+      return;
+    }
+    const audienceLabel =
+      broadcastTarget.target === 'SPECIFIC'
+        ? `${broadcastTarget.customerIds?.length || 0} khách hàng chỉ định`
+        : 'TOÀN BỘ khách hàng';
+    if (!window.confirm(`Phát sóng Flash Sale "${broadcastTarget.code}" tới ${audienceLabel} ngay bây giờ?`)) {
+      return;
+    }
+    try {
+      const res = await broadcastVoucher({
+        id: broadcastTarget.id,
+        data: {
+          message: broadcastMessage.trim() || undefined,
+          imageUrl: broadcastImageUrl.trim() || undefined,
+          productId: broadcastProductId ? Number(broadcastProductId) : undefined,
+          buttonText: broadcastButtonText.trim() || undefined,
+        },
+      }).unwrap();
+      toast.success(res.message || 'Đã bắt đầu phát sóng Flash Sale!');
+      setBroadcastTarget(null);
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Không thể phát sóng ưu đãi');
+    }
+  };
 
   const handleOpenModal = (voucher?: Voucher) => {
     setProductSearch('');
@@ -121,6 +246,7 @@ export const VouchersPage = () => {
         maxUsagePerCustomer: voucher.maxUsagePerCustomer ?? 1,
         startDate: voucher.startDate ? voucher.startDate.slice(0, 16) : '',
         endDate: voucher.endDate ? voucher.endDate.slice(0, 16) : '',
+        autoApply: Boolean(voucher.autoApply),
         productIds: voucher.productIds || [],
         customerIds: voucher.customerIds || [],
       });
@@ -139,6 +265,7 @@ export const VouchersPage = () => {
         maxUsagePerCustomer: 1,
         startDate: '',
         endDate: '',
+        autoApply: false,
         productIds: [],
         customerIds: [],
       });
@@ -173,6 +300,7 @@ export const VouchersPage = () => {
             maxUsagePerCustomer: formData.maxUsagePerCustomer !== '' ? Number(formData.maxUsagePerCustomer) : 1,
             startDate: formData.startDate ? formData.startDate + ':00' : null,
             endDate: formData.endDate ? formData.endDate + ':00' : null,
+            autoApply: formData.autoApply,
             productIds: formData.scope === 'PRODUCTS' ? formData.productIds : [],
             customerIds: formData.target === 'SPECIFIC' ? formData.customerIds : [],
           },
@@ -192,6 +320,7 @@ export const VouchersPage = () => {
           maxUsagePerCustomer: formData.maxUsagePerCustomer !== '' ? Number(formData.maxUsagePerCustomer) : 1,
           startDate: formData.startDate ? formData.startDate + ':00' : undefined,
           endDate: formData.endDate ? formData.endDate + ':00' : undefined,
+          autoApply: formData.autoApply,
           productIds: formData.scope === 'PRODUCTS' ? formData.productIds : [],
           customerIds: formData.target === 'SPECIFIC' ? formData.customerIds : [],
         };
@@ -305,13 +434,22 @@ export const VouchersPage = () => {
             Thiết lập các chương trình khuyến mãi, chiết khấu và phát hành voucher cho khách hàng
           </p>
         </div>
-        <button
-          onClick={() => handleOpenModal()}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-500/20 transition-all duration-200"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Tạo mã mới</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={handleOpenFlashSaleQuickModal}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-white text-sm font-bold rounded-xl shadow-lg shadow-orange-500/25 transition-all duration-200"
+          >
+            <Flame className="w-4 h-4" />
+            <span>Tạo Flash Sale nhanh</span>
+          </button>
+          <button
+            onClick={() => handleOpenModal()}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-500/20 transition-all duration-200"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tạo mã mới</span>
+          </button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -467,10 +605,19 @@ export const VouchersPage = () => {
                   return (
                     <tr key={v.id} className="hover:bg-slate-800/30 transition-colors">
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-mono font-bold text-indigo-300 bg-indigo-500/10 px-2.5 py-1 rounded-lg border border-indigo-500/30">
                             {v.code}
                           </span>
+                          {v.autoApply && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/20 text-orange-300 border border-orange-500/40"
+                              title="Tự động áp dụng khi khách bấm Mua ngay (không cần gõ mã)"
+                            >
+                              <Flame className="w-3 h-3" />
+                              Flash Sale
+                            </span>
+                          )}
                         </div>
                         {v.description && (
                           <p className="text-xs text-slate-400 mt-1 max-w-[220px] truncate" title={v.description}>
@@ -600,6 +747,15 @@ export const VouchersPage = () => {
                             </>
                           ) : (
                             <>
+                              {v.isActive && !isExpired && (
+                                <button
+                                  onClick={() => handleOpenBroadcastModal(v)}
+                                  className="p-2 text-orange-400 hover:text-orange-300 hover:bg-orange-500/15 rounded-lg transition-colors"
+                                  title="Phát sóng Flash Sale kèm nút Mua ngay"
+                                >
+                                  <Send className="w-4 h-4" />
+                                </button>
+                              )}
                               <button
                                 onClick={() => handleOpenModal(v)}
                                 className="p-2 text-slate-400 hover:text-white hover:bg-slate-700/50 rounded-lg transition-colors"
@@ -658,6 +814,31 @@ export const VouchersPage = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[82vh] overflow-y-auto custom-scrollbar">
+              {/* Chế độ Flash Sale tự động áp dụng */}
+              <label
+                className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                  formData.autoApply
+                    ? 'bg-orange-500/15 border-orange-500/50'
+                    : 'bg-slate-800/40 border-slate-700/70 hover:border-slate-600'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={formData.autoApply}
+                  onChange={(e) => setFormData({ ...formData, autoApply: e.target.checked })}
+                  className="mt-1 rounded accent-orange-500 w-4 h-4"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-1.5 text-sm font-bold text-white">
+                    <Flame className={`w-4 h-4 ${formData.autoApply ? 'text-orange-400' : 'text-slate-400'}`} />
+                    <span>Bật chế độ Flash Sale (Tự động áp dụng khi bấm Mua ngay)</span>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                    Trong khung giờ hiệu lực, sản phẩm sẽ hiện banner ưu đãi + đếm ngược và nút <strong className="text-emerald-300">Mua ngay (-XX%)</strong>; khách chọn số lượng là tự động trừ tiền luôn, không cần nhập mã. Hết giờ tự quay về giá gốc.
+                  </p>
+                </div>
+              </label>
+
               {/* Mã & Mô tả */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -802,21 +983,56 @@ export const VouchersPage = () => {
                 </div>
               </div>
 
-              {/* Thời hạn */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <DateTimePicker
-                  label="Thời gian bắt đầu"
-                  placeholder="dd/mm/yyyy --:--"
-                  value={formData.startDate}
-                  onChange={(val) => setFormData({ ...formData, startDate: val })}
-                />
-                <DateTimePicker
-                  label="Thời gian kết thúc"
-                  placeholder="dd/mm/yyyy --:--"
-                  value={formData.endDate}
-                  minDate={formData.startDate}
-                  onChange={(val) => setFormData({ ...formData, endDate: val })}
-                />
+              {/* Thời hạn + nút chọn nhanh Flash Sale */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-amber-400" />
+                    Chọn nhanh thời hạn Flash Sale (tính từ bây giờ):
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { label: '2 giờ', hours: 2 },
+                      { label: '6 giờ', hours: 6 },
+                      { label: '12 giờ', hours: 12 },
+                      { label: '24 giờ', hours: 24 },
+                      { label: '3 ngày', hours: 72 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.hours}
+                        type="button"
+                        onClick={() => applyQuickDuration(preset.hours)}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors"
+                      >
+                        ⚡ {preset.label}
+                      </button>
+                    ))}
+                    {(formData.startDate || formData.endDate) && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData((prev) => ({ ...prev, startDate: '', endDate: '' }))}
+                        className="px-2 py-1 rounded-lg text-[11px] text-slate-400 hover:text-white bg-slate-800 border border-slate-700"
+                      >
+                        Xóa
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <DateTimePicker
+                    label="Thời gian bắt đầu"
+                    placeholder="dd/mm/yyyy --:--"
+                    value={formData.startDate}
+                    onChange={(val) => setFormData({ ...formData, startDate: val })}
+                  />
+                  <DateTimePicker
+                    label="Thời gian kết thúc"
+                    placeholder="dd/mm/yyyy --:--"
+                    value={formData.endDate}
+                    minDate={formData.startDate}
+                    onChange={(val) => setFormData({ ...formData, endDate: val })}
+                  />
+                </div>
               </div>
 
               {/* Phạm vi sản phẩm */}
@@ -973,7 +1189,118 @@ export const VouchersPage = () => {
                   disabled={isCreating || isUpdating}
                   className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl shadow-lg shadow-blue-500/20 transition-all disabled:opacity-50"
                 >
-                  {isCreating || isUpdating ? 'Đang lưu...' : editingVoucher ? 'Cập nhật' : 'Tạo mã ngay'}
+                  {isCreating || isUpdating ? 'Đang lưu...' : editingVoucher ? 'Cập nhật' : formData.autoApply ? 'Tạo Flash Sale ngay' : 'Tạo mã ngay'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Phát Sóng Flash Sale kèm nút Mua ngay */}
+      {broadcastTarget && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-orange-500/40 rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden animate-in zoom-in-95 duration-200 text-white">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/60 bg-orange-950/30">
+              <h2 className="text-base font-bold text-orange-300 flex items-center gap-2">
+                <Flame className="w-5 h-5 text-orange-400" />
+                Phát sóng Flash Sale ({broadcastTarget.code})
+              </h2>
+              <button
+                onClick={() => setBroadcastTarget(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendVoucherBroadcast} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+              <div className="text-xs bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-slate-300">
+                Đối tượng nhận tin:{' '}
+                <strong className="text-white">
+                  {broadcastTarget.target === 'SPECIFIC'
+                    ? `${broadcastTarget.customerIds?.length || 0} khách hàng chỉ định`
+                    : 'Toàn bộ khách hàng của Bot'}
+                </strong>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Sản phẩm gắn vào nút "Mua ngay"
+                </label>
+                <select
+                  value={broadcastProductId}
+                  onChange={(e) => setBroadcastProductId(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm bg-slate-800/80 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                >
+                  <option value="">-- Mở Danh mục sản phẩm (không chọn riêng 1 SP) --</option>
+                  {allProducts
+                    .filter((p) =>
+                      broadcastTarget.scope === 'PRODUCTS' && broadcastTarget.productIds?.length
+                        ? broadcastTarget.productIds.includes(p.id)
+                        : p.isActive
+                    )
+                    .map((p) => (
+                      <option key={p.id} value={String(p.id)}>
+                        {p.name} ({p.price.toLocaleString()}đ)
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Chữ trên nút bấm Telegram (màu xanh nổi bật)
+                </label>
+                <input
+                  type="text"
+                  value={broadcastButtonText}
+                  onChange={(e) => setBroadcastButtonText(e.target.value)}
+                  placeholder="VD: Mua ngay (-20%)"
+                  className="w-full px-3.5 py-2 text-sm bg-slate-800/80 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Nội dung thông báo (hỗ trợ *in đậm*, _nghiêng_, [e:ID])
+                </label>
+                <textarea
+                  rows={7}
+                  value={broadcastMessage}
+                  onChange={(e) => setBroadcastMessage(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm bg-slate-800/80 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Link Ảnh Banner (Tùy chọn)
+                </label>
+                <input
+                  type="url"
+                  value={broadcastImageUrl}
+                  onChange={(e) => setBroadcastImageUrl(e.target.value)}
+                  placeholder="https://example.com/flash-sale.jpg"
+                  className="w-full px-3.5 py-2 text-sm bg-slate-800/80 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setBroadcastTarget(null)}
+                  className="px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 rounded-xl"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isBroadcasting}
+                  className="px-5 py-2 text-sm font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 rounded-xl shadow-lg shadow-orange-500/25 flex items-center gap-2 disabled:opacity-50"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>{isBroadcasting ? 'Đang gửi...' : 'Phát sóng ngay'}</span>
                 </button>
               </div>
             </form>

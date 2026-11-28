@@ -17,6 +17,7 @@ export interface Voucher {
   startDate?: string;
   endDate?: string;
   isActive: boolean;
+  autoApply?: boolean;
   isDeleted?: boolean;
   deletedAt?: string;
   createdAt: string;
@@ -37,6 +38,7 @@ export interface VoucherCreateRequest {
   maxUsagePerCustomer?: number;
   startDate?: string;
   endDate?: string;
+  autoApply?: boolean;
   productIds?: number[];
   customerIds?: number[];
 }
@@ -53,8 +55,16 @@ export interface VoucherUpdateRequest {
   maxUsagePerCustomer?: number;
   startDate?: string | null;
   endDate?: string | null;
+  autoApply?: boolean;
   productIds?: number[];
   customerIds?: number[];
+}
+
+export interface VoucherBroadcastRequest {
+  message?: string;
+  imageUrl?: string;
+  productId?: number;
+  buttonText?: string;
 }
 
 export interface VoucherQueryParams {
@@ -126,6 +136,13 @@ export const voucherApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Voucher'],
     }),
+    broadcastVoucher: builder.mutation<{ message: string }, { id: number; data?: VoucherBroadcastRequest }>({
+      query: ({ id, data }) => ({
+        url: `/admin/vouchers/${id}/broadcast`,
+        method: 'POST',
+        body: data || {},
+      }),
+    }),
   }),
 });
 
@@ -138,4 +155,5 @@ export const {
   useDeleteVoucherMutation,
   useRestoreVoucherMutation,
   useHardDeleteVoucherMutation,
+  useBroadcastVoucherMutation,
 } = voucherApi;
