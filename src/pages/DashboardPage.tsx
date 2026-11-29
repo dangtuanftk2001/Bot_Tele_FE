@@ -432,6 +432,11 @@ export const DashboardPage = () => {
   const periodRevenue = Number(analytics?.periodRevenue ?? 0);
   const periodCost = Number(analytics?.periodCost ?? 0);
   const periodProfit = Number(analytics?.periodProfit ?? periodRevenue - periodCost);
+  const periodDiscount = Number(analytics?.periodDiscount ?? 0);
+  const freeOrderCount = Number(analytics?.freeOrderCount ?? 0);
+  const freeItemQuantity = Number(analytics?.freeItemQuantity ?? 0);
+  const freeOrderCost = Number(analytics?.freeOrderCost ?? 0);
+  const freeOrderOriginalValue = Number(analytics?.freeOrderOriginalValue ?? 0);
   const profitMarginRate = Number(analytics?.profitMarginRate ?? 0);
   const ordersMissingCostCount = Number(analytics?.ordersMissingCostCount ?? 0);
   const averageOrderValue = Number(analytics?.averageOrderValue ?? 0);
@@ -707,14 +712,21 @@ export const DashboardPage = () => {
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              <GrowthBadge rate={analytics?.growthRevenueRate} />
-              <span className="text-slate-500 text-[11px]">kỳ trước</span>
+          <div className="mt-4 pt-3 border-t border-slate-800/80 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <GrowthBadge rate={analytics?.growthRevenueRate} />
+                <span className="text-slate-500 text-[11px]">kỳ trước</span>
+              </div>
+              <span className="text-slate-400 font-mono text-[11px]" title="Giá trị trung bình mỗi đơn bán đã thanh toán">
+                AOV: <strong className="text-slate-200">{averageOrderValue.toLocaleString()}đ</strong>
+              </span>
             </div>
-            <span className="text-slate-400 font-mono text-[11px]" title="Giá trị trung bình mỗi đơn đã thanh toán">
-              AOV: <strong className="text-slate-200">{averageOrderValue.toLocaleString()}đ</strong>
-            </span>
+            {periodDiscount > 0 && (
+              <div className="text-[11px] text-amber-300/90 font-mono">
+                🎟️ Giảm giá đơn bán: -{periodDiscount.toLocaleString()}đ
+              </div>
+            )}
           </div>
         </div>
 
@@ -794,16 +806,31 @@ export const DashboardPage = () => {
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              <GrowthBadge rate={analytics?.growthOrdersRate} />
-              <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 font-mono text-[11px]">
-                Chốt {conversionRate}%
+          <div className="mt-4 pt-3 border-t border-slate-800/80 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <GrowthBadge rate={analytics?.growthOrdersRate} />
+                <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 font-mono text-[11px]">
+                  Chốt {conversionRate}%
+                </span>
+              </div>
+              <span className="text-slate-500 text-[11px] font-mono">
+                Tổng: {(analytics?.totalOrdersAllTime ?? 0).toLocaleString()}
               </span>
             </div>
-            <span className="text-slate-500 text-[11px] font-mono">
-              Tổng: {(analytics?.totalOrdersAllTime ?? 0).toLocaleString()}
-            </span>
+            {freeOrderCount > 0 && (
+              <div
+                className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-violet-500/10 border border-violet-500/25 text-[11px] text-violet-300 font-mono"
+                title={`Đơn giảm 100% / 0đ được tách riêng khỏi doanh thu, đơn bán & lãi kinh doanh. Giá gốc: ${freeOrderOriginalValue.toLocaleString()}đ`}
+              >
+                <span className="truncate">
+                  🎁 0đ tách riêng: <strong>{freeOrderCount}</strong> đơn ({freeItemQuantity} sp)
+                </span>
+                <span className="shrink-0 text-violet-200">
+                  Vốn {freeOrderCost.toLocaleString()}đ
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1437,8 +1464,14 @@ export const DashboardPage = () => {
                     <span className="text-xs text-slate-400 font-sans font-normal">acc</span>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Trong {(productAnalytics.totalOrders ?? 0).toLocaleString()} đơn thành công
+                    Trong {(productAnalytics.totalOrders ?? 0).toLocaleString()} đơn bán thành công
                   </p>
+                  {(productAnalytics.freeQuantity ?? 0) > 0 && (
+                    <p className="text-[11px] text-violet-300 font-mono mt-1">
+                      🎁 +{(productAnalytics.freeQuantity ?? 0).toLocaleString()} acc 0đ tách riêng (vốn{' '}
+                      {Number(productAnalytics.freeCost ?? 0).toLocaleString()}đ)
+                    </p>
+                  )}
                 </div>
 
                 <div className="bg-slate-950/60 p-4 rounded-xl border border-slate-800/80">

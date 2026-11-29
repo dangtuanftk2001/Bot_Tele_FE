@@ -143,6 +143,7 @@ export interface OrderDetail {
   renewMonths?: number | null;
   expectedSupplierCost?: number;
   supplierCostTotal?: number;
+  costTotal?: number;
   externalOrderRef?: string;
   paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'FREE' | 'FREE_VOUCHER';
   deliverySource?: 'INVENTORY' | 'CUSTOM';
@@ -183,6 +184,7 @@ export interface OrderTable {
   renewMonths?: number | null;
   expectedSupplierCost?: number;
   supplierCostTotal?: number;
+  costTotal?: number;
   externalOrderRef?: string;
   paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'FREE' | 'FREE_VOUCHER';
   createdAt: string;

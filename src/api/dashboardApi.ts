@@ -37,8 +37,13 @@ export interface DashboardAnalyticsResponse {
   periodRevenue: number;
   periodCost: number;
   periodProfit: number;
+  periodDiscount?: number;
   periodOrders: number;
   periodPaidOrders: number;
+  freeOrderCount?: number;
+  freeItemQuantity?: number;
+  freeOrderCost?: number;
+  freeOrderOriginalValue?: number;
   growthRevenueRate: number | null;
   growthProfitRate: number | null;
   growthOrdersRate: number | null;
@@ -74,6 +79,9 @@ export interface ProductAnalyticsResponse {
   totalCost: number;
   totalProfit: number;
   totalOrders: number;
+  freeQuantity?: number;
+  freeOrders?: number;
+  freeCost?: number;
   timeline: TimelinePoint[];
 }
 

@@ -758,7 +758,13 @@ ${payload}
                         </div>
                         <div className="flex justify-between items-center pt-1">
                           <span className="text-slate-400">Phương thức:</span>
-                          <span className="text-white font-medium">{orderDetail.paymentMethod === 'BANK_TRANSFER' ? '🏦 Chuyển khoản SePay' : '💳 Ví Bot'}</span>
+                          <span className="text-white font-medium">
+                            {orderDetail.paymentMethod === 'BANK_TRANSFER'
+                              ? '🏦 Chuyển khoản SePay'
+                              : orderDetail.paymentMethod === 'FREE_VOUCHER' || orderDetail.paymentMethod === 'FREE'
+                              ? '🎟️ Miễn phí (Voucher)'
+                              : '💳 Ví Bot'}
+                          </span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span className="text-slate-400">Hình thức giao:</span>
@@ -786,17 +792,33 @@ ${payload}
                             <span className="text-cyan-300 font-mono">{orderDetail.externalOrderRef}</span>
                           </div>
                         )}
-                        {orderDetail.supplierCostTotal != null && (
-                          <div className="flex justify-between items-center text-xs">
-                            <span className="text-slate-400">Vốn nguồn / Lãi ròng:</span>
-                            <span className="font-mono text-slate-200">
-                              {orderDetail.supplierCostTotal.toLocaleString()}đ{' '}
-                              <span className="text-emerald-400 font-bold">
-                                (+{(orderDetail.totalAmount - orderDetail.supplierCostTotal).toLocaleString()}đ)
+                        {(orderDetail.costTotal != null || orderDetail.supplierCostTotal != null || Number(orderDetail.totalAmount ?? 0) <= 0) && (() => {
+                          const effectiveCost = orderDetail.costTotal ?? orderDetail.supplierCostTotal ?? 0;
+                          const isFreeOrder = Number(orderDetail.totalAmount ?? 0) <= 0;
+                          if (isFreeOrder) {
+                            return (
+                              <div className="flex justify-between items-center text-xs">
+                                <span className="text-slate-400">Đơn miễn phí (0đ):</span>
+                                <span className="font-mono text-violet-300">
+                                  {effectiveCost > 0 ? `Vốn xuất ${effectiveCost.toLocaleString()}đ • ` : ''}
+                                  <span className="font-semibold">Tách riêng khỏi lãi KD</span>
+                                </span>
+                              </div>
+                            );
+                          }
+                          const netProfit = (orderDetail.totalAmount ?? 0) - effectiveCost;
+                          return (
+                            <div className="flex justify-between items-center text-xs">
+                              <span className="text-slate-400">Giá vốn / Lãi ròng:</span>
+                              <span className="font-mono text-slate-200">
+                                {effectiveCost.toLocaleString()}đ{' '}
+                                <span className={`font-bold ${netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                  ({netProfit >= 0 ? '+' : ''}{netProfit.toLocaleString()}đ)
+                                </span>
                               </span>
-                            </span>
-                          </div>
-                        )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
