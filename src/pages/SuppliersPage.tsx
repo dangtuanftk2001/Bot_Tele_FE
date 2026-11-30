@@ -47,12 +47,19 @@ const getRemoteKey = (rp: RemoteProductView): string =>
   rp.externalProductKey ||
   (rp.externalProductId != null ? String(rp.externalProductId) : '');
 
-type ProviderKey = 'ROBOTICVN' | 'QUANGTRUC' | 'TUNVNMMO';
+type ProviderKey = 'CANBOSO' | 'ROBOTICVN' | 'QUANGTRUC' | 'TUNVNMMO';
 
 const PROVIDER_PRESETS: Record<
   ProviderKey,
   { label: string; badge: string; defaultName: string; defaultUrl: string; desc: string }
 > = {
+  CANBOSO: {
+    label: 'CanBoSo Buyer API v2.2',
+    badge: 'CanBoSo',
+    defaultName: 'CanBoSo API',
+    defaultUrl: 'https://canboso.com',
+    desc: 'Đồng bộ sản phẩm & tồn kho tự động, mua tài khoản giao ngay kèm Idempotency-Key chống mua trùng.',
+  },
   QUANGTRUC: {
     label: 'QuangTruc ChatGPT Business API',
     badge: 'QuangTruc',
@@ -116,7 +123,8 @@ export const SuppliersPage = () => {
   const providerUpper = supplier?.providerType?.toUpperCase() || 'TUNVNMMO';
   const isRoboticvn = providerUpper === 'ROBOTICVN';
   const isQuangTruc = providerUpper === 'QUANGTRUC';
-  const isTunVnMmo = !isRoboticvn && !isQuangTruc;
+  const isCanBoSo = providerUpper === 'CANBOSO';
+  const isTunVnMmo = !isRoboticvn && !isQuangTruc && !isCanBoSo;
 
   const [forceCatalogRefresh, setForceCatalogRefresh] = useState(false);
 
@@ -234,7 +242,9 @@ export const SuppliersPage = () => {
       setSelectedKeys([]);
       setCatalogSearch('');
       setForceCatalogRefresh(false);
-      setHideManualUpgrade(supplier.providerType?.toUpperCase() === 'ROBOTICVN');
+      setHideManualUpgrade(
+        supplier.providerType?.toUpperCase() === 'ROBOTICVN' || supplier.providerType?.toUpperCase() === 'CANBOSO'
+      );
       if (supplier.providerType?.toUpperCase() !== 'QUANGTRUC') {
         setActiveTab((prev) => (prev === 'customers' ? 'config' : prev));
       }
@@ -620,6 +630,7 @@ export const SuppliersPage = () => {
             const itemProv = item.providerType?.toUpperCase();
             const itemIsRobotic = itemProv === 'ROBOTICVN';
             const itemIsQuangTruc = itemProv === 'QUANGTRUC';
+            const itemIsCanBoSo = itemProv === 'CANBOSO';
             return (
               <button
                 key={item.id}
@@ -646,10 +657,12 @@ export const SuppliersPage = () => {
                         ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
                         : itemIsQuangTruc
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        : itemIsCanBoSo
+                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                         : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                     }`}
                   >
-                    {itemIsRobotic ? 'Roboticvn' : itemIsQuangTruc ? 'QuangTruc' : 'TunVnMMO'}
+                    {itemIsRobotic ? 'Roboticvn' : itemIsQuangTruc ? 'QuangTruc' : itemIsCanBoSo ? 'CanBoSo' : 'TunVnMMO'}
                   </span>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs">
@@ -823,6 +836,8 @@ export const SuppliersPage = () => {
                           ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
                           : isQuangTruc
                           ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          : isCanBoSo
+                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                           : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                       }`}
                     >
@@ -886,6 +901,20 @@ export const SuppliersPage = () => {
                   </div>
                 )}
 
+                {isCanBoSo && (
+                  <div className="bg-amber-950/30 border border-amber-500/30 rounded-xl px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
+                    <Info size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-amber-100">
+                        Lưu ý tích hợp CanBoSo Buyer API v2.2.0 (60 req/phút, 30 req/phút mỗi endpoint):
+                      </p>
+                      <p className="text-slate-300 leading-relaxed">
+                        Xác thực qua <code className="text-amber-300 font-mono">x-buyer-key: tgb_...</code>. Khi khách mua tài khoản (<code className="text-amber-300 font-mono">account</code>), hệ thống gửi <code className="text-amber-300 font-mono">Idempotency-Key</code> chống mua trùng và giao ngay. Các gói slot/nâng cấp thủ công (<code className="text-amber-300 font-mono">slot / upgrade_account</code>) được đánh dấu riêng. Tự động tôn trọng <code className="text-amber-300 font-mono">Retry-After</code> tránh phạt 429.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">Tên nguồn hàng</label>
@@ -907,6 +936,8 @@ export const SuppliersPage = () => {
                           ? 'https://api.roboticvn.com'
                           : isQuangTruc
                           ? 'https://api.quangtruc.me'
+                          : isCanBoSo
+                          ? 'https://canboso.com'
                           : 'https://tunvnmmo.duckdns.org'
                       }
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white font-mono"
@@ -914,7 +945,13 @@ export const SuppliersPage = () => {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">
-                      {isRoboticvn ? 'x-api-key (Roboticvn)' : isQuangTruc ? 'X-API-Key (GPT_...)' : 'X-API-Key'}{' '}
+                      {isRoboticvn
+                        ? 'x-api-key (Roboticvn)'
+                        : isQuangTruc
+                        ? 'X-API-Key (GPT_...)'
+                        : isCanBoSo
+                        ? 'x-buyer-key (tgb_...)'
+                        : 'X-API-Key'}{' '}
                       {supplier.apiKeyConfigured && `(Đã lưu: ${supplier.maskedApiKey})`}
                     </label>
                     <input
@@ -928,6 +965,8 @@ export const SuppliersPage = () => {
                           ? 'Dán API Key từ tài khoản Roboticvn...'
                           : isQuangTruc
                           ? 'Dán khóa GPT_... lấy từ bot QuangTruc...'
+                          : isCanBoSo
+                          ? 'Dán buyer key tgb_... lấy từ bot CanBoSo...'
                           : 'Nhập API Key từ bot nguồn...'
                       }
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white font-mono"
@@ -952,7 +991,7 @@ export const SuppliersPage = () => {
                     </label>
                     <input
                       type="number"
-                      min={isRoboticvn ? 60 : 15}
+                      min={isRoboticvn ? 60 : isCanBoSo ? 30 : 15}
                       max={3600}
                       value={syncIntervalSeconds}
                       onChange={(e) => setSyncIntervalSeconds(Number(e.target.value))}
@@ -961,6 +1000,11 @@ export const SuppliersPage = () => {
                     {isRoboticvn && (
                       <p className="text-[10px] text-cyan-300/80 mt-1">
                         Roboticvn giới hạn 120 req/phút — tối thiểu 60s, khuyên dùng 120–180s.
+                      </p>
+                    )}
+                    {isCanBoSo && (
+                      <p className="text-[10px] text-amber-300/80 mt-1">
+                        CanBoSo giới hạn 30 req/phút cho products/balance — tối thiểu 30s, khuyên dùng 60s.
                       </p>
                     )}
                   </div>
@@ -1383,7 +1427,7 @@ export const SuppliersPage = () => {
                         />
                         Chưa nhập vào Shop
                       </label>
-                      {isRoboticvn && catalogStats.manualUpgrade > 0 && (
+                      {(isRoboticvn || isCanBoSo) && catalogStats.manualUpgrade > 0 && (
                         <label className="inline-flex items-center gap-1.5 text-xs text-amber-300 cursor-pointer">
                           <input
                             type="checkbox"
@@ -1765,8 +1809,8 @@ export const SuppliersPage = () => {
                 <label className="block text-xs font-semibold text-slate-400 uppercase mb-2">
                   Chọn loại nền tảng nguồn hàng
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {(['QUANGTRUC', 'ROBOTICVN', 'TUNVNMMO'] as const).map((type) => {
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(['CANBOSO', 'QUANGTRUC', 'ROBOTICVN', 'TUNVNMMO'] as const).map((type) => {
                     const preset = PROVIDER_PRESETS[type];
                     const active = newProviderType === type;
                     return (
@@ -1822,7 +1866,9 @@ export const SuppliersPage = () => {
                   value={newApiKey}
                   onChange={(e) => setNewApiKey(e.target.value)}
                   placeholder={
-                    newProviderType === 'ROBOTICVN'
+                    newProviderType === 'CANBOSO'
+                      ? 'Dán buyer key tgb_... từ bot CanBoSo...'
+                      : newProviderType === 'ROBOTICVN'
                       ? 'Dán x-api-key từ trang tài khoản Roboticvn...'
                       : newProviderType === 'QUANGTRUC'
                       ? 'Dán X-API-Key (GPT_...) từ bot QuangTruc...'

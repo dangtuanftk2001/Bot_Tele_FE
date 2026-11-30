@@ -391,7 +391,7 @@ export interface SupplierConfigUpdateRequest {
 
 export interface CreateSupplierRequest {
   name?: string;
-  providerType: 'TUNVNMMO' | 'ROBOTICVN' | 'QUANGTRUC';
+  providerType: 'TUNVNMMO' | 'ROBOTICVN' | 'QUANGTRUC' | 'CANBOSO';
   baseUrl?: string;
   apiKey?: string;
   isActive?: boolean;
