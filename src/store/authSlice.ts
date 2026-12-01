@@ -2,56 +2,49 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 interface AuthState {
   token: string | null;
-  refreshToken: string | null;
   user: any | null;
   isAuthenticated: boolean;
+  authChecked: boolean;
 }
 
-const savedToken = localStorage.getItem('token');
-const savedRefreshToken = localStorage.getItem('refreshToken');
-const isValidToken = savedToken && savedToken !== 'undefined' && savedToken !== 'null';
-
-const getSavedUser = () => {
-  try {
-    const savedUser = localStorage.getItem('user');
-    if (savedUser && savedUser !== 'undefined' && savedUser !== 'null') {
-      return JSON.parse(savedUser);
-    }
-  } catch (e) {
-    console.error('Failed to parse user from localStorage', e);
-  }
-  return null;
-};
-
 const initialState: AuthState = {
-  token: isValidToken ? savedToken : null,
-  refreshToken: isValidToken ? savedRefreshToken : null,
-  user: isValidToken ? getSavedUser() : null,
-  isAuthenticated: !!isValidToken,
+  token: null,
+  user: null,
+  isAuthenticated: false,
+  authChecked: false,
 };
 
 const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    loginSuccess: (state, action: PayloadAction<{ token: string; refreshToken: string; user: any }>) => {
+    loginSuccess: (state, action: PayloadAction<{ token: string; user: any }>) => {
       state.token = action.payload.token;
-      state.refreshToken = action.payload.refreshToken;
       state.user = action.payload.user;
       state.isAuthenticated = true;
-      localStorage.setItem('token', action.payload.token);
-      localStorage.setItem('refreshToken', action.payload.refreshToken);
-      localStorage.setItem('user', JSON.stringify(action.payload.user));
+      state.authChecked = true;
     },
-    tokenRefreshed: (state, action: PayloadAction<string>) => {
-      state.token = action.payload;
-      localStorage.setItem('token', action.payload);
+    tokenRefreshed: (state, action: PayloadAction<string | { token: string; user?: any }>) => {
+      if (typeof action.payload === 'string') {
+        state.token = action.payload;
+      } else {
+        state.token = action.payload.token;
+        if (action.payload.user) {
+          state.user = action.payload.user;
+        }
+      }
+      state.isAuthenticated = true;
+      state.authChecked = true;
+    },
+    markAuthChecked: (state) => {
+      state.authChecked = true;
     },
     logout: (state) => {
       state.token = null;
-      state.refreshToken = null;
       state.user = null;
       state.isAuthenticated = false;
+      state.authChecked = true;
+      // Dọn sạch key cũ nếu trình duyệt từng lưu ở phiên bản trước
       localStorage.removeItem('token');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
@@ -59,5 +52,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { loginSuccess, tokenRefreshed, logout } = authSlice.actions;
+export const { loginSuccess, tokenRefreshed, markAuthChecked, logout } = authSlice.actions;
 export default authSlice.reducer;

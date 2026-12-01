@@ -33,7 +33,7 @@ export const UsdtSettingsTab = () => {
 
   const [bep20Enabled, setBep20Enabled] = useState(false);
   const [bep20WalletAddress, setBep20WalletAddress] = useState('');
-  const [bep20RpcUrl, setBep20RpcUrl] = useState('https://1rpc.io/bnb');
+  const [bep20RpcUrl, setBep20RpcUrl] = useState('https://bsc-rpc.publicnode.com');
 
   const [trc20Enabled, setTrc20Enabled] = useState(false);
   const [trc20WalletAddress, setTrc20WalletAddress] = useState('');
@@ -59,7 +59,7 @@ export const UsdtSettingsTab = () => {
 
     setBep20Enabled(Boolean(config.bep20Enabled));
     setBep20WalletAddress(config.bep20WalletAddress || '');
-    setBep20RpcUrl(config.bep20RpcUrl || 'https://1rpc.io/bnb');
+    setBep20RpcUrl(config.bep20RpcUrl || 'https://bsc-rpc.publicnode.com');
 
     setTrc20Enabled(Boolean(config.trc20Enabled));
     setTrc20WalletAddress(config.trc20WalletAddress || '');
@@ -76,7 +76,7 @@ export const UsdtSettingsTab = () => {
     return (
       isEnabled !== Boolean(config.isEnabled) ||
       bep20WalletAddress.trim() !== (config.bep20WalletAddress || '') ||
-      bep20RpcUrl.trim() !== (config.bep20RpcUrl || 'https://1rpc.io/bnb') ||
+      bep20RpcUrl.trim() !== (config.bep20RpcUrl || 'https://bsc-rpc.publicnode.com') ||
       trc20WalletAddress.trim() !== (config.trc20WalletAddress || '') ||
       trongridApiKey.trim().length > 0 ||
       binancePayId.trim() !== (config.binancePayId || '') ||
@@ -303,11 +303,11 @@ export const UsdtSettingsTab = () => {
                 type="text"
                 value={bep20RpcUrl}
                 onChange={(e) => setBep20RpcUrl(e.target.value)}
-                placeholder="https://1rpc.io/bnb"
+                placeholder="https://bsc-rpc.publicnode.com"
                 className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               <p className="text-[11px] text-slate-500 mt-1">
-                Mặc định dùng node BSC công khai miễn phí, tự dự phòng 4 node.
+                Khuyên dùng URL NodeReal/Alchemy riêng hoặc mặc định publicnode.com, tự dự phòng nhiều node.
               </p>
             </div>
           </div>

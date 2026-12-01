@@ -1,12 +1,13 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from './store/store';
 import { useGetMeQuery } from './api/userApi';
+import { markAuthChecked, tokenRefreshed } from './store/authSlice';
 
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -37,6 +38,47 @@ const RootRedirect = () => {
 };
 
 function App() {
+  const dispatch = useDispatch();
+  const { authChecked, token } = useSelector((state: RootState) => state.auth);
+
+  // Khôi phục Access Token trong bộ nhớ từ HttpOnly Refresh Cookie khi tải lại trang (F5)
+  useEffect(() => {
+    if (authChecked || token) {
+      return;
+    }
+    let cancelled = false;
+    const restoreSession = async () => {
+      try {
+        const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+        const res = await fetch(`${baseUrl}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!cancelled && res.ok) {
+          const json = await res.json();
+          const data = json?.data || json;
+          if (data?.token) {
+            dispatch(tokenRefreshed({ token: data.token, user: data.user }));
+            return;
+          }
+        }
+      } catch {
+        // Không có phiên hợp lệ -> chuyển sang login
+      }
+      if (!cancelled) {
+        dispatch(markAuthChecked());
+      }
+    };
+    restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [authChecked, token, dispatch]);
+
+  if (!authChecked) {
+    return <PageLoader />;
+  }
+
   return (
     <BrowserRouter>
       <Suspense fallback={<PageLoader />}>

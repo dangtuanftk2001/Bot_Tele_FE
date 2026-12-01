@@ -9,6 +9,12 @@ export const authApi = baseApi.injectEndpoints({
         body: credentials,
       }),
     }),
+    logoutSession: builder.mutation<void, void>({
+      query: () => ({
+        url: '/auth/logout',
+        method: 'POST',
+      }),
+    }),
     forgotPassword: builder.mutation<void, { username: string }>({
       query: (data) => ({
         url: '/auth/forgot-password',
@@ -26,4 +32,9 @@ export const authApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useLoginMutation, useForgotPasswordMutation, useResetPasswordMutation } = authApi;
+export const {
+  useLoginMutation,
+  useLogoutSessionMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
+} = authApi;

@@ -13,6 +13,7 @@ import {
   type AppNotification
 } from '../../api/notificationApi';
 import { useGetMeQuery } from '../../api/userApi';
+import { useLogoutSessionMutation } from '../../api/authApi';
 import { baseApi } from '../../api/baseApi';
 
 interface HeaderProps {
@@ -39,33 +40,34 @@ export const Header = ({ onMenuClick }: HeaderProps) => {
 
   const [markAsRead] = useMarkAsReadMutation();
   const [markAllAsRead] = useMarkAllAsReadMutation();
+  const [logoutSession] = useLogoutSessionMutation();
 
-  // Thiết lập kết nối Real-time Server-Sent Events (SSE)
+  // Thiết lập kết nối Real-time SSE qua fetch + Authorization Bearer header (tuyệt đối KHÔNG truyền JWT trên URL)
   useEffect(() => {
     if (!token || token === 'undefined' || token === 'null') return;
 
     const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-    const sseUrl = `${baseUrl}/admin/notifications/stream?token=${encodeURIComponent(token)}`;
-    const eventSource = new EventSource(sseUrl);
+    const sseUrl = `${baseUrl}/admin/notifications/stream`;
+    const abortController = new AbortController();
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let isDisposed = false;
+    let retryDelayMs = 2000;
 
-    eventSource.addEventListener('NOTIFICATION', (event) => {
+    const handleSsePayload = (eventName: string, dataStr: string) => {
+      if (eventName !== 'NOTIFICATION' || !dataStr) return;
       try {
-        const notif = JSON.parse(event.data);
-        // Tự động làm mới cache dữ liệu thông báo và số lượng chưa đọc
+        const notif = JSON.parse(dataStr);
         dispatch(notificationApi.util.invalidateTags(['Notification']));
-        
-        // Phát âm thanh chuông báo
+
         try {
           const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
           audio.volume = 0.5;
           audio.play().catch(() => {});
         } catch (e) {}
 
-        // Hiển thị Callout Popup có mũi tên trỏ thẳng từ quả chuông xuống
         setRealtimeAlert(notif);
-        setShowDropdown(false); // Đóng menu cũ nếu đang mở
+        setShowDropdown(false);
 
-        // Tự động ẩn sau 10 giây nếu không bấm
         if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
         alertTimerRef.current = setTimeout(() => {
           setRealtimeAlert(null);
@@ -73,19 +75,78 @@ export const Header = ({ onMenuClick }: HeaderProps) => {
       } catch (err) {
         console.error('Lỗi phân tích gói tin SSE:', err);
       }
-    });
-
-    eventSource.onerror = () => {
-      // EventSource sẽ tự động thử kết nối lại khi mất mạng
     };
 
+    const connectStream = async () => {
+      if (isDisposed) return;
+      try {
+        const response = await fetch(sseUrl, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'text/event-stream',
+          },
+          credentials: 'include',
+          signal: abortController.signal,
+        });
+
+        if (!response.ok || !response.body) {
+          throw new Error(`SSE HTTP ${response.status}`);
+        }
+
+        retryDelayMs = 2000;
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (!isDisposed) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const blocks = buffer.split(/\r?\n\r?\n/);
+          buffer = blocks.pop() || '';
+          for (const block of blocks) {
+            let eventName = 'message';
+            const dataLines: string[] = [];
+            for (const rawLine of block.split(/\r?\n/)) {
+              if (rawLine.startsWith('event:')) {
+                eventName = rawLine.slice(6).trim();
+              } else if (rawLine.startsWith('data:')) {
+                dataLines.push(rawLine.slice(5).trim());
+              }
+            }
+            if (dataLines.length > 0) {
+              handleSsePayload(eventName, dataLines.join('\n'));
+            }
+          }
+        }
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || isDisposed) return;
+      }
+
+      if (!isDisposed) {
+        reconnectTimer = setTimeout(connectStream, retryDelayMs);
+        retryDelayMs = Math.min(30000, retryDelayMs * 2);
+      }
+    };
+
+    connectStream();
+
     return () => {
-      eventSource.close();
+      isDisposed = true;
+      abortController.abort();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
     };
   }, [token, dispatch]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutSession().unwrap();
+    } catch {
+      // Bỏ qua lỗi mạng khi đăng xuất local
+    }
     dispatch(logout());
     dispatch(baseApi.util.resetApiState());
     navigate('/login');

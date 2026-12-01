@@ -6,6 +6,7 @@ const mutex = new Mutex();
 
 const baseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_API_BASE_URL || '/api/v1',
+  credentials: 'include',
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as any).auth.token;
     if (token && token !== 'undefined' && token !== 'null') {
@@ -21,45 +22,35 @@ const customBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryEr
   extraOptions
 ) => {
   let result = await baseQuery(args, api, extraOptions);
-  
+
   // Unwrap the custom RestResponse format from backend
   if (result.data && typeof result.data === 'object' && 'statusCode' in result.data && 'data' in result.data) {
     return { data: (result.data as any).data };
   }
 
-  // Phân biệt request auth (login, refresh, forgot-password) với request bình thường
   const requestUrl = typeof args === 'string' ? args : args.url;
   const isAuthRequest = requestUrl.includes('/auth/');
 
-  // ===== SILENT REFRESH: Tự động làm mới khi Access Token hết hạn =====
+  // ===== SILENT REFRESH QUA HTTPONLY COOKIE (Refresh Token Rotation) =====
   if (result.error && result.error.status === 401 && !isAuthRequest) {
     if (!mutex.isLocked()) {
       const release = await mutex.acquire();
       try {
-        const refreshToken = (api.getState() as any).auth.refreshToken;
-        if (refreshToken) {
-          const refreshResult = await baseQuery(
-            { url: '/auth/refresh', method: 'POST', body: { refreshToken } },
-            api,
-            extraOptions
-          );
+        const refreshResult = await baseQuery(
+          { url: '/auth/refresh', method: 'POST' },
+          api,
+          extraOptions
+        );
 
-          // Backend bọc response trong FormatRestResponse: { statusCode: 200, data: { token: "..." } }
-          const responseBody = refreshResult.data as any;
-          const newToken = responseBody?.data?.token || responseBody?.token;
+        const responseBody = refreshResult.data as any;
+        const inner = responseBody?.data || responseBody;
+        const newToken = inner?.token;
 
-          if (newToken) {
-            api.dispatch(tokenRefreshed(newToken));
-            // Retry API ban đầu với Access Token mới
-            result = await baseQuery(args, api, extraOptions);
-            if (result.data && typeof result.data === 'object' && 'statusCode' in result.data && 'data' in result.data) {
-              return { data: (result.data as any).data };
-            }
-          } else {
-            // Refresh Token hết hạn (7 ngày) hoặc không hợp lệ → Đá về login
-            api.dispatch(logout());
-            api.dispatch(baseApi.util.resetApiState());
-            window.location.href = '/login';
+        if (newToken) {
+          api.dispatch(tokenRefreshed({ token: newToken, user: inner?.user }));
+          result = await baseQuery(args, api, extraOptions);
+          if (result.data && typeof result.data === 'object' && 'statusCode' in result.data && 'data' in result.data) {
+            return { data: (result.data as any).data };
           }
         } else {
           api.dispatch(logout());
@@ -70,7 +61,6 @@ const customBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryEr
         release();
       }
     } else {
-      // Một request khác đang thực hiện refresh → Đợi xong rồi retry
       await mutex.waitForUnlock();
       result = await baseQuery(args, api, extraOptions);
       if (result.data && typeof result.data === 'object' && 'statusCode' in result.data && 'data' in result.data) {
@@ -78,7 +68,7 @@ const customBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryEr
       }
     }
   }
-  
+
   return result;
 };
 
