@@ -47,12 +47,19 @@ const getRemoteKey = (rp: RemoteProductView): string =>
   rp.externalProductKey ||
   (rp.externalProductId != null ? String(rp.externalProductId) : '');
 
-type ProviderKey = 'CANBOSO' | 'ROBOTICVN' | 'QUANGTRUC' | 'TUNVNMMO';
+type ProviderKey = 'LEHAIPREMIUM' | 'CANBOSO' | 'ROBOTICVN' | 'QUANGTRUC' | 'TUNVNMMO';
 
 const PROVIDER_PRESETS: Record<
   ProviderKey,
   { label: string; badge: string; defaultName: string; defaultUrl: string; desc: string }
 > = {
+  LEHAIPREMIUM: {
+    label: 'LeHai Premium Buyer API v1.5',
+    badge: 'LeHaiPremium',
+    defaultName: 'LeHaiPremium API',
+    defaultUrl: 'https://api.lehaipremium.me',
+    desc: 'Hỗ trợ cả giao ngay (/purchase) & mời ChatGPT Business tự động qua email (/chatgpt-business/orders).',
+  },
   CANBOSO: {
     label: 'CanBoSo Buyer API v2.2',
     badge: 'CanBoSo',
@@ -124,7 +131,8 @@ export const SuppliersPage = () => {
   const isRoboticvn = providerUpper === 'ROBOTICVN';
   const isQuangTruc = providerUpper === 'QUANGTRUC';
   const isCanBoSo = providerUpper === 'CANBOSO';
-  const isTunVnMmo = !isRoboticvn && !isQuangTruc && !isCanBoSo;
+  const isLeHai = providerUpper === 'LEHAIPREMIUM';
+  const isTunVnMmo = !isRoboticvn && !isQuangTruc && !isCanBoSo && !isLeHai;
 
   const [forceCatalogRefresh, setForceCatalogRefresh] = useState(false);
 
@@ -498,7 +506,7 @@ export const SuppliersPage = () => {
       }).unwrap();
       if (res.success) {
         const usdNote =
-          (isRoboticvn || isQuangTruc) && res.balanceUsdt != null && res.balanceUsdt > 0
+          (isRoboticvn || isQuangTruc || isCanBoSo || isLeHai) && res.balanceUsdt != null && res.balanceUsdt > 0
             ? ` / $${res.balanceUsdt.toLocaleString()}`
             : '';
         toast.success(`${res.message} — Số dư: ${(res.balanceVnd ?? 0).toLocaleString()}đ${usdNote}`);
@@ -636,6 +644,7 @@ export const SuppliersPage = () => {
             const itemIsRobotic = itemProv === 'ROBOTICVN';
             const itemIsQuangTruc = itemProv === 'QUANGTRUC';
             const itemIsCanBoSo = itemProv === 'CANBOSO';
+            const itemIsLeHai = itemProv === 'LEHAIPREMIUM';
             return (
               <button
                 key={item.id}
@@ -664,10 +673,20 @@ export const SuppliersPage = () => {
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                         : itemIsCanBoSo
                         ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                        : itemIsLeHai
+                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
                         : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                     }`}
                   >
-                    {itemIsRobotic ? 'Roboticvn' : itemIsQuangTruc ? 'QuangTruc' : itemIsCanBoSo ? 'CanBoSo' : 'TunVnMMO'}
+                    {itemIsRobotic
+                      ? 'Roboticvn'
+                      : itemIsQuangTruc
+                      ? 'QuangTruc'
+                      : itemIsCanBoSo
+                      ? 'CanBoSo'
+                      : itemIsLeHai
+                      ? 'LeHai'
+                      : 'TunVnMMO'}
                   </span>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs">
@@ -699,7 +718,9 @@ export const SuppliersPage = () => {
               <div className="text-[11px] text-slate-400 mt-1 truncate">
                 {supplier.lastRemoteUsername
                   ? `TK: ${supplier.lastRemoteUsername}${
-                      (isRoboticvn || isQuangTruc) && supplier.lastBalanceUsdt != null && supplier.lastBalanceUsdt > 0
+                      (isRoboticvn || isQuangTruc || isCanBoSo || isLeHai) &&
+                      supplier.lastBalanceUsdt != null &&
+                      supplier.lastBalanceUsdt > 0
                         ? ` • $${supplier.lastBalanceUsdt.toLocaleString()}`
                         : ''
                     }`
@@ -709,7 +730,19 @@ export const SuppliersPage = () => {
 
             <div className="glass p-4 rounded-xl border border-slate-700/60">
               <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-                <span>Trạng thái ({isRoboticvn ? 'Roboticvn v2' : isQuangTruc ? 'QuangTruc v1' : 'TunVnMMO'})</span>
+                <span>
+                  Trạng thái (
+                  {isRoboticvn
+                    ? 'Roboticvn v2'
+                    : isQuangTruc
+                    ? 'QuangTruc v1'
+                    : isCanBoSo
+                    ? 'CanBoSo v2'
+                    : isLeHai
+                    ? 'LeHaiPremium v1.5'
+                    : 'TunVnMMO'}
+                  )
+                </span>
                 {supplier.isActive ? (
                   <CheckCircle2 size={16} className="text-emerald-400" />
                 ) : (
@@ -757,6 +790,28 @@ export const SuppliersPage = () => {
                 <div className="text-base font-bold text-white">ChatGPT Business 1/3/6T</div>
                 <div className="text-[11px] text-slate-400 mt-1">
                   Khách nhập email trên Bot → tự gửi mời &amp; gia hạn tự động qua /renew.
+                </div>
+              </div>
+            ) : isLeHai ? (
+              <div className="glass p-4 rounded-xl border border-rose-500/30 bg-rose-950/15">
+                <div className="flex items-center justify-between text-xs text-rose-300 mb-1.5">
+                  <span>Giao thức LeHaiPremium v1.5</span>
+                  <Zap size={16} className="text-rose-400" />
+                </div>
+                <div className="text-base font-bold text-white">Instant &amp; ChatGPT Business</div>
+                <div className="text-[11px] text-slate-400 mt-1">
+                  Hỗ trợ giao ngay kèm idempotency &amp; mời email ChatGPT Business bất đồng bộ.
+                </div>
+              </div>
+            ) : isCanBoSo ? (
+              <div className="glass p-4 rounded-xl border border-amber-500/30 bg-amber-950/15">
+                <div className="flex items-center justify-between text-xs text-amber-300 mb-1.5">
+                  <span>Giao thức CanBoSo v2.2</span>
+                  <Zap size={16} className="text-amber-400" />
+                </div>
+                <div className="text-base font-bold text-white">Buyer API + Idempotency</div>
+                <div className="text-[11px] text-slate-400 mt-1">
+                  Giao tài khoản tức thì kèm khóa chống mua trùng &amp; khuyến mãi theo số lượng.
                 </div>
               </div>
             ) : (
@@ -843,6 +898,8 @@ export const SuppliersPage = () => {
                           ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                           : isCanBoSo
                           ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          : isLeHai
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
                           : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                       }`}
                     >
@@ -920,6 +977,23 @@ export const SuppliersPage = () => {
                   </div>
                 )}
 
+                {isLeHai && (
+                  <div className="bg-rose-950/30 border border-rose-500/30 rounded-xl px-4 py-3 text-xs text-rose-200 flex items-start gap-2.5">
+                    <Info size={16} className="text-rose-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-rose-100">
+                        Lưu ý tích hợp LeHai Premium Buyer API v1.5.0:
+                      </p>
+                      <p className="text-slate-300 leading-relaxed">
+                        Xác thực qua header <code className="text-rose-300 font-mono">X-API-Key</code>. Tài khoản Telegram gắn API Key cần tham gia kênh{' '}
+                        <code className="text-rose-300 font-mono">@lehaipreshopnoti</code> để API mua hoạt động. Bot tự thu email khách đối với sản phẩm{' '}
+                        <code className="text-rose-300 font-mono">chatgpt_business</code> (mời danh sách email + poll tự động) và sản phẩm có{' '}
+                        <code className="text-rose-300 font-mono">requiresCustomerEmail=true</code>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">Tên nguồn hàng</label>
@@ -943,6 +1017,8 @@ export const SuppliersPage = () => {
                           ? 'https://api.quangtruc.me'
                           : isCanBoSo
                           ? 'https://canboso.com'
+                          : isLeHai
+                          ? 'https://api.lehaipremium.me'
                           : 'https://tunvnmmo.duckdns.org'
                       }
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white font-mono"
@@ -956,6 +1032,8 @@ export const SuppliersPage = () => {
                         ? 'X-API-Key (GPT_...)'
                         : isCanBoSo
                         ? 'x-buyer-key (tgb_...)'
+                        : isLeHai
+                        ? 'X-API-Key (LeHaiPremium)'
                         : 'X-API-Key'}{' '}
                       {supplier.apiKeyConfigured && `(Đã lưu: ${supplier.maskedApiKey})`}
                     </label>
@@ -972,6 +1050,8 @@ export const SuppliersPage = () => {
                           ? 'Dán khóa GPT_... lấy từ bot QuangTruc...'
                           : isCanBoSo
                           ? 'Dán buyer key tgb_... lấy từ bot CanBoSo...'
+                          : isLeHai
+                          ? 'Dán Buyer X-API-Key lấy từ LeHaiPremium...'
                           : 'Nhập API Key từ bot nguồn...'
                       }
                       className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white font-mono"
@@ -1593,6 +1673,18 @@ export const SuppliersPage = () => {
                                                 Nâng cấp thủ công
                                               </span>
                                             )}
+                                            {(rp.requiresCustomerEmails || rp.purchaseType === 'chatgpt_business') && (
+                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                                                Mời Email ChatGPT
+                                              </span>
+                                            )}
+                                            {!rp.requiresCustomerEmails &&
+                                              rp.purchaseType !== 'chatgpt_business' &&
+                                              rp.requiresCustomerEmail && (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                                                  Yêu cầu 1 Email
+                                                </span>
+                                              )}
                                           </div>
                                           {rp.description && (
                                             <div className="text-xs text-slate-400 line-clamp-1 max-w-md mt-0.5">
@@ -1830,7 +1922,7 @@ export const SuppliersPage = () => {
                   Chọn loại nền tảng nguồn hàng
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {(['CANBOSO', 'QUANGTRUC', 'ROBOTICVN', 'TUNVNMMO'] as const).map((type) => {
+                  {(['LEHAIPREMIUM', 'CANBOSO', 'QUANGTRUC', 'ROBOTICVN', 'TUNVNMMO'] as const).map((type) => {
                     const preset = PROVIDER_PRESETS[type];
                     const active = newProviderType === type;
                     return (
@@ -1886,7 +1978,9 @@ export const SuppliersPage = () => {
                   value={newApiKey}
                   onChange={(e) => setNewApiKey(e.target.value)}
                   placeholder={
-                    newProviderType === 'CANBOSO'
+                    newProviderType === 'LEHAIPREMIUM'
+                      ? 'Dán Buyer X-API-Key từ LeHaiPremium...'
+                      : newProviderType === 'CANBOSO'
                       ? 'Dán buyer key tgb_... từ bot CanBoSo...'
                       : newProviderType === 'ROBOTICVN'
                       ? 'Dán x-api-key từ trang tài khoản Roboticvn...'

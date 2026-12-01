@@ -391,7 +391,7 @@ export interface SupplierConfigUpdateRequest {
 
 export interface CreateSupplierRequest {
   name?: string;
-  providerType: 'TUNVNMMO' | 'ROBOTICVN' | 'QUANGTRUC' | 'CANBOSO';
+  providerType: 'TUNVNMMO' | 'ROBOTICVN' | 'QUANGTRUC' | 'CANBOSO' | 'LEHAIPREMIUM';
   baseUrl?: string;
   apiKey?: string;
   isActive?: boolean;
@@ -449,6 +449,9 @@ export interface RemoteProductView {
   deliveryInstructions?: string | null;
   resellerNotes?: string | null;
   manualUpgrade?: boolean;
+  purchaseType?: string | null;
+  requiresCustomerEmail?: boolean;
+  requiresCustomerEmails?: boolean;
   suggestedSellPriceVnd?: number | null;
   linkedProductId?: number | null;
   linkedProductName?: string | null;
