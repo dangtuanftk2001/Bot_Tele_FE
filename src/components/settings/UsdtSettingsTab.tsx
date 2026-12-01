@@ -12,8 +12,14 @@ import {
   Wifi,
   Clock,
   Info,
+  Lock,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { UsdtConfigSaveRequest } from '../../api/usdtConfigApi';
 
 export const UsdtSettingsTab = () => {
   const { data: config, isLoading } = useGetUsdtConfigQuery();
@@ -27,7 +33,7 @@ export const UsdtSettingsTab = () => {
 
   const [bep20Enabled, setBep20Enabled] = useState(false);
   const [bep20WalletAddress, setBep20WalletAddress] = useState('');
-  const [bep20RpcUrl, setBep20RpcUrl] = useState('https://bsc-dataseed.binance.org');
+  const [bep20RpcUrl, setBep20RpcUrl] = useState('https://1rpc.io/bnb');
 
   const [trc20Enabled, setTrc20Enabled] = useState(false);
   const [trc20WalletAddress, setTrc20WalletAddress] = useState('');
@@ -39,6 +45,10 @@ export const UsdtSettingsTab = () => {
   const [binanceApiSecret, setBinanceApiSecret] = useState('');
 
   const [testingNet, setTestingNet] = useState<'BEP20' | 'TRC20' | 'BINANCE' | null>(null);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [pendingPayload, setPendingPayload] = useState<UsdtConfigSaveRequest | null>(null);
 
   useEffect(() => {
     if (!config) return;
@@ -49,7 +59,7 @@ export const UsdtSettingsTab = () => {
 
     setBep20Enabled(Boolean(config.bep20Enabled));
     setBep20WalletAddress(config.bep20WalletAddress || '');
-    setBep20RpcUrl(config.bep20RpcUrl || 'https://bsc-dataseed.binance.org');
+    setBep20RpcUrl(config.bep20RpcUrl || 'https://1rpc.io/bnb');
 
     setTrc20Enabled(Boolean(config.trc20Enabled));
     setTrc20WalletAddress(config.trc20WalletAddress || '');
@@ -60,6 +70,35 @@ export const UsdtSettingsTab = () => {
     setBinanceApiKey('');
     setBinanceApiSecret('');
   }, [config]);
+
+  const hasSensitiveChanges = () => {
+    if (!config) return true;
+    return (
+      isEnabled !== Boolean(config.isEnabled) ||
+      bep20WalletAddress.trim() !== (config.bep20WalletAddress || '') ||
+      bep20RpcUrl.trim() !== (config.bep20RpcUrl || 'https://1rpc.io/bnb') ||
+      trc20WalletAddress.trim() !== (config.trc20WalletAddress || '') ||
+      trongridApiKey.trim().length > 0 ||
+      binancePayId.trim() !== (config.binancePayId || '') ||
+      binanceApiKey.trim().length > 0 ||
+      binanceApiSecret.trim().length > 0
+    );
+  };
+
+  const executeSave = async (payload: UsdtConfigSaveRequest) => {
+    try {
+      await saveConfig(payload).unwrap();
+      setTrongridApiKey('');
+      setBinanceApiKey('');
+      setBinanceApiSecret('');
+      setIsPasswordModalOpen(false);
+      setAdminPassword('');
+      setPendingPayload(null);
+      toast.success('Đã lưu cấu hình thanh toán USDT!');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.data?.error || 'Lưu cấu hình USDT thất bại.');
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,30 +119,31 @@ export const UsdtSettingsTab = () => {
       return;
     }
 
-    try {
-      await saveConfig({
-        isEnabled,
-        exchangeRateVnd: rate,
-        paymentTimeoutMinutes: Math.round(timeout),
-        minDepositUsdt: minDep,
-        bep20Enabled,
-        bep20WalletAddress: bep20WalletAddress.trim(),
-        bep20RpcUrl: bep20RpcUrl.trim(),
-        trc20Enabled,
-        trc20WalletAddress: trc20WalletAddress.trim(),
-        trongridApiKey: trongridApiKey.trim() || undefined,
-        binanceEnabled,
-        binancePayId: binancePayId.trim(),
-        binanceApiKey: binanceApiKey.trim() || undefined,
-        binanceApiSecret: binanceApiSecret.trim() || undefined,
-      }).unwrap();
-      setTrongridApiKey('');
-      setBinanceApiKey('');
-      setBinanceApiSecret('');
-      toast.success('Đã lưu cấu hình thanh toán USDT!');
-    } catch (err: any) {
-      toast.error(err?.data?.message || err?.data?.error || 'Lưu cấu hình USDT thất bại.');
+    const payload: UsdtConfigSaveRequest = {
+      isEnabled,
+      exchangeRateVnd: rate,
+      paymentTimeoutMinutes: Math.round(timeout),
+      minDepositUsdt: minDep,
+      bep20Enabled,
+      bep20WalletAddress: bep20WalletAddress.trim(),
+      bep20RpcUrl: bep20RpcUrl.trim(),
+      trc20Enabled,
+      trc20WalletAddress: trc20WalletAddress.trim(),
+      trongridApiKey: trongridApiKey.trim() || undefined,
+      binanceEnabled,
+      binancePayId: binancePayId.trim(),
+      binanceApiKey: binanceApiKey.trim() || undefined,
+      binanceApiSecret: binanceApiSecret.trim() || undefined,
+    };
+
+    if (hasSensitiveChanges()) {
+      setPendingPayload(payload);
+      setAdminPassword('');
+      setIsPasswordModalOpen(true);
+      return;
     }
+
+    await executeSave(payload);
   };
 
   const handleTest = async (network: 'BEP20' | 'TRC20' | 'BINANCE') => {
@@ -263,7 +303,7 @@ export const UsdtSettingsTab = () => {
                 type="text"
                 value={bep20RpcUrl}
                 onChange={(e) => setBep20RpcUrl(e.target.value)}
-                placeholder="https://bsc-dataseed.binance.org"
+                placeholder="https://1rpc.io/bnb"
                 className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               <p className="text-[11px] text-slate-500 mt-1">
@@ -441,6 +481,89 @@ export const UsdtSettingsTab = () => {
           <span>{isSaving ? 'Đang lưu...' : 'Lưu Cấu Hình USDT'}</span>
         </button>
       </div>
+
+      {/* Modal xác nhận mật khẩu Admin khi thay đổi ví / API Key */}
+      {isPasswordModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                  <ShieldCheck size={20} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">Xác Nhận Mật Khẩu Admin</h3>
+                  <p className="text-[11px] text-slate-400">Thay đổi địa chỉ ví / khóa API USDT cần xác thực lại</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPasswordModalOpen(false);
+                  setAdminPassword('');
+                  setPendingPayload(null);
+                }}
+                className="text-slate-400 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <label className="block text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                <Lock size={14} className="text-emerald-400" />
+                Mật khẩu tài khoản Admin hiện tại
+              </label>
+              <div className="relative">
+                <input
+                  type={showAdminPassword ? 'text' : 'password'}
+                  autoFocus
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && adminPassword.trim() && pendingPayload) {
+                      e.preventDefault();
+                      executeSave({ ...pendingPayload, adminPassword });
+                    }
+                  }}
+                  placeholder="Nhập mật khẩu Admin của bạn"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPassword(!showAdminPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                >
+                  {showAdminPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPasswordModalOpen(false);
+                  setAdminPassword('');
+                  setPendingPayload(null);
+                }}
+                className="w-1/2 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                disabled={isSaving || !adminPassword.trim() || !pendingPayload}
+                onClick={() => pendingPayload && executeSave({ ...pendingPayload, adminPassword })}
+                className="w-1/2 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2"
+              >
+                {isSaving ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
+                <span>{isSaving ? 'Đang lưu...' : 'Xác Nhận & Lưu'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   );
 };

@@ -45,6 +45,7 @@ export interface UsdtConfigSaveRequest {
   binanceApiKey?: string;
   binanceApiSecret?: string;
   clearBinanceCredentials?: boolean;
+  adminPassword?: string;
 }
 
 export interface TestUsdtConnectionRequest {
