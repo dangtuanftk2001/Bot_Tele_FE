@@ -538,7 +538,7 @@ export const SuppliersPage = () => {
     }
   };
 
-  const handleImportSelected = async (keysToImport: string[]) => {
+  const handleImportSelected = async (keysToImport: string[], allowDuplicate = false) => {
     if (!supplier) return;
     if (keysToImport.length === 0) {
       toast.error('Vui lòng chọn ít nhất 1 sản phẩm để nhập vào Shop');
@@ -553,9 +553,14 @@ export const SuppliersPage = () => {
           externalKeys: keysToImport,
           pricingMode: 'INHERIT_SUPPLIER',
           isActive: true,
+          allowDuplicate,
         },
       }).unwrap();
-      toast.success(`Đã nhập ${res.importedCount} sản phẩm vào Shop (bỏ qua ${res.skippedCount} đã có hoặc không hỗ trợ).`);
+      toast.success(
+        allowDuplicate
+          ? `Đã tạo thêm ${res.importedCount} gói bán dùng chung mã nguồn (${res.importedNames.join(', ')}). Vào trang Sản phẩm để chỉnh tên & giá riêng!`
+          : `Đã nhập ${res.importedCount} sản phẩm vào Shop (bỏ qua ${res.skippedCount} đã có hoặc không hỗ trợ).`
+      );
       setSelectedKeys([]);
     } catch (err: any) {
       toast.error(err?.data?.message || 'Lỗi khi nhập sản phẩm từ nguồn');
@@ -1628,10 +1633,25 @@ export const SuppliersPage = () => {
                                     </td>
                                     <td className="p-3.5 text-right">
                                       {isLinked ? (
-                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30">
-                                          <CheckCircle2 size={12} />
-                                          Đã nhập (#{rp.linkedProductId})
-                                        </span>
+                                        <div className="inline-flex items-center gap-1.5 justify-end flex-wrap">
+                                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                                            <CheckCircle2 size={12} />
+                                            {(rp.linkedProductCount ?? 1) > 1
+                                              ? `Đã nhập (${rp.linkedProductCount} gói)`
+                                              : `Đã nhập (#${rp.linkedProductId})`}
+                                          </span>
+                                          {!isManualUpgrade && (
+                                            <button
+                                              type="button"
+                                              disabled={isImporting}
+                                              onClick={() => handleImportSelected([key], true)}
+                                              title="Tạo thêm 1 gói bán mới trên Shop dùng chung mã sản phẩm nguồn này (VD: gói NW / FW khác giá & bảo hành)"
+                                              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-600 hover:text-white transition-colors"
+                                            >
+                                              + Thêm gói
+                                            </button>
+                                          )}
+                                        </div>
                                       ) : isManualUpgrade ? (
                                         <span
                                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30 cursor-help"

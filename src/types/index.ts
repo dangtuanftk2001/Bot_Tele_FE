@@ -453,6 +453,7 @@ export interface RemoteProductView {
   linkedProductId?: number | null;
   linkedProductName?: string | null;
   linkedSellPriceVnd?: number | null;
+  linkedProductCount?: number | null;
 }
 
 export interface ImportRemoteProductsRequest {
@@ -463,6 +464,7 @@ export interface ImportRemoteProductsRequest {
   markupValue?: number | null;
   minProfit?: number | null;
   isActive?: boolean;
+  allowDuplicate?: boolean;
 }
 
 export interface ImportRemoteProductsResponse {
