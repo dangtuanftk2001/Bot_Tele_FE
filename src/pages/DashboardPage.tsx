@@ -98,6 +98,8 @@ const formatPaymentMethodLabel = (method: string) => {
   switch (method) {
     case 'BANK_TRANSFER':
       return 'Chuyển khoản SePay';
+    case 'USDT':
+      return 'USDT Crypto';
     case 'WALLET':
       return 'Ví Bot';
     case 'FREE_VOUCHER':
@@ -112,6 +114,8 @@ const formatPaymentShortBadge = (method: string) => {
   switch (method) {
     case 'BANK_TRANSFER':
       return 'SePay';
+    case 'USDT':
+      return 'USDT';
     case 'WALLET':
       return 'Ví Bot';
     case 'FREE_VOUCHER':

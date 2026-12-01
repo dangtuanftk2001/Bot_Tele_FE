@@ -53,15 +53,17 @@ import {
   Bell,
   Package,
   Wallet,
-  RefreshCw
+  RefreshCw,
+  Coins
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PaymentConfigSaveRequest, BotMode, BotConfigSaveRequest } from '../types';
 import { ConnectBotModal } from '../components/bot/ConnectBotModal';
+import { UsdtSettingsTab } from '../components/settings/UsdtSettingsTab';
 import { BankOption, fetchVietQrBanks } from '../integrations/vietqr/bankCatalog';
 
 export const SettingsPage = () => {
-  const [activeTab, setActiveTab] = useState<'BOT' | 'PAYMENT'>('BOT');
+  const [activeTab, setActiveTab] = useState<'BOT' | 'PAYMENT' | 'USDT'>('BOT');
 
   // ==================== BOT CONFIG STATE ====================
   const { data: botConfig, isLoading: isBotLoading } = useGetActiveBotConfigQuery();
@@ -677,8 +679,22 @@ export const SettingsPage = () => {
             <CreditCard size={16} />
             <span>Thanh Toán & SePay</span>
           </button>
+          <button
+            onClick={() => setActiveTab('USDT')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all ${
+              activeTab === 'USDT'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <Coins size={16} />
+            <span>Thanh Toán USDT</span>
+          </button>
         </div>
       </div>
+
+      {/* ==================== TAB 3: USDT PAYMENT CONFIG ==================== */}
+      {activeTab === 'USDT' && <UsdtSettingsTab />}
 
       {/* ==================== TAB 1: TELEGRAM BOT CONFIG ==================== */}
       {activeTab === 'BOT' && (

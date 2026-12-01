@@ -488,7 +488,15 @@ ${payload}
                       ) : null}
                     </td>
                     <td className="p-4 text-xs text-slate-300">
-                      <span>{order.paymentMethod === 'BANK_TRANSFER' ? '🏦 Ngân hàng' : '💳 Ví Bot'}</span>
+                      <span>
+                        {order.paymentMethod === 'BANK_TRANSFER'
+                          ? '🏦 Ngân hàng'
+                          : order.paymentMethod === 'USDT'
+                          ? '💎 USDT'
+                          : order.paymentMethod === 'FREE_VOUCHER' || order.paymentMethod === 'FREE'
+                          ? '🎟️ Voucher 0đ'
+                          : '💳 Ví Bot'}
+                      </span>
                     </td>
                     <td className="p-4">
                       {renderOrderStatusBadge(order.status)}
@@ -505,7 +513,7 @@ ${payload}
                         >
                           <Eye size={16} />
                         </button>
-                        {isAdmin && order.status === 'PENDING' && order.paymentMethod === 'BANK_TRANSFER' && (
+                        {isAdmin && order.status === 'PENDING' && (order.paymentMethod === 'BANK_TRANSFER' || order.paymentMethod === 'USDT') && (
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -761,6 +769,8 @@ ${payload}
                           <span className="text-white font-medium">
                             {orderDetail.paymentMethod === 'BANK_TRANSFER'
                               ? '🏦 Chuyển khoản SePay'
+                              : orderDetail.paymentMethod === 'USDT'
+                              ? '💎 USDT Crypto'
                               : orderDetail.paymentMethod === 'FREE_VOUCHER' || orderDetail.paymentMethod === 'FREE'
                               ? '🎟️ Miễn phí (Voucher)'
                               : '💳 Ví Bot'}

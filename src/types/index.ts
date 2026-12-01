@@ -145,7 +145,7 @@ export interface OrderDetail {
   supplierCostTotal?: number;
   costTotal?: number;
   externalOrderRef?: string;
-  paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'FREE' | 'FREE_VOUCHER';
+  paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'USDT' | 'FREE' | 'FREE_VOUCHER';
   deliverySource?: 'INVENTORY' | 'CUSTOM';
   manualDeliveryContent?: string;
   manuallyDeliveredBy?: string;
@@ -186,7 +186,7 @@ export interface OrderTable {
   supplierCostTotal?: number;
   costTotal?: number;
   externalOrderRef?: string;
-  paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'FREE' | 'FREE_VOUCHER';
+  paymentMethod: 'WALLET' | 'BANK_TRANSFER' | 'USDT' | 'FREE' | 'FREE_VOUCHER';
   createdAt: string;
   customer: {
     telegramId: number;
